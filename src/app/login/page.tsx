@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { pathAfterSignIn } from "@/lib/pending-invite";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -28,7 +29,7 @@ export default function LoginPage() {
       });
 
       if (signInError) throw signInError;
-      router.push("/dashboard");
+      router.push(pathAfterSignIn("/dashboard"));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid email or password");
     } finally {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { pathAfterSignIn } from "@/lib/pending-invite";
 
 export default function SignUpPage() {
   const [fullName, setFullName] = useState("");
@@ -36,7 +37,7 @@ export default function SignUpPage() {
       if (signUpError) throw signUpError;
 
       if (data.session) {
-        router.push("/onboarding");
+        router.push(pathAfterSignIn("/onboarding"));
         return;
       }
       setSuccess(true);

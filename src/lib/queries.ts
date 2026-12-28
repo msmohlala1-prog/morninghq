@@ -11,15 +11,24 @@ function getSupabase() {
   return createClient();
 }
 
+// Names of removed members are no longer readable, but their entries stay.
+const FORMER_MEMBER = "Former member";
+
 export async function getUserCircle(): Promise<CareCircle | null> {
   const supabase = getSupabase();
   if (!supabase) return null;
 
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  // Someone in several circles sees the one they joined most recently.
   const { data: membership } = await supabase
     .from("circle_members")
     .select("circle_id")
+    .eq("user_id", user.id)
+    .order("joined_at", { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
 
   if (!membership) return null;
 
@@ -48,6 +57,8 @@ export async function getUserCircle(): Promise<CareCircle | null> {
     recipientAge: circle.recipient_age,
     conditions: circle.conditions || [],
     createdAt: circle.created_at,
+    createdBy: circle.created_by,
+    currentUserId: user.id,
     members: (members || []).map((m: Record<string, unknown>) => {
       const profile = m.profiles as Record<string, unknown>;
       return {
@@ -99,12 +110,12 @@ export async function getMedicationLogs(circleId: string, date?: string): Promis
     .eq("log_date", logDate);
 
   return (data || []).map((l: Record<string, unknown>) => {
-    const profile = l.profiles as Record<string, unknown>;
+    const profile = l.profiles as Record<string, unknown> | null;
     return {
       id: l.id as string,
       medicationId: l.medication_id as string,
       status: l.status as "taken" | "missed" | "skipped",
-      loggedBy: profile.full_name as string,
+      loggedBy: (profile?.full_name as string) ?? FORMER_MEMBER,
       loggedAt: l.logged_at as string,
     };
   });
@@ -150,7 +161,7 @@ export async function getCheckIns(circleId: string): Promise<CheckIn[]> {
     .limit(10);
 
   return (data || []).map((c: Record<string, unknown>) => {
-    const profile = c.profiles as Record<string, unknown>;
+    const profile = c.profiles as Record<string, unknown> | null;
     return {
       id: c.id as string,
       circleId: c.circle_id as string,
@@ -158,7 +169,7 @@ export async function getCheckIns(circleId: string): Promise<CheckIn[]> {
       energy: c.energy as "high" | "medium" | "low",
       pain: c.pain as "none" | "mild" | "moderate" | "severe",
       notes: c.notes as string | undefined,
-      createdBy: profile.full_name as string,
+      createdBy: (profile?.full_name as string) ?? FORMER_MEMBER,
       createdAt: c.created_at as string,
     };
   });
@@ -275,6 +286,35 @@ export async function saveEmergencyInfo(
     emergencyContacts: data.emergency_contacts || [],
     additionalNotes: data.additional_notes,
   };
+}
+
+export async function createInviteLink(circleId: string, userId: string): Promise<string> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Not connected");
+
+  const { data, error } = await supabase
+    .from("invites")
+    .insert({ circle_id: circleId, invited_by: userId })
+    .select("token")
+    .single();
+  if (error) throw error;
+
+  return `${window.location.origin}/invite/${data.token}`;
+}
+
+export async function removeMember(circleId: string, userId: string) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Not connected");
+
+  // Ask for the removed row back: a refused delete is not an error, just empty.
+  const { data, error } = await supabase
+    .from("circle_members")
+    .delete()
+    .eq("circle_id", circleId)
+    .eq("user_id", userId)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Member was not removed");
 }
 
 export async function signOut() {

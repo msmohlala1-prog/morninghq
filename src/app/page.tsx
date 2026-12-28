@@ -1,12 +1,7 @@
-"use client";
-
-import { useState } from "react";
 import { Heart, Shield, Users, Clock, ChevronRight, Sun } from "lucide-react";
 import Link from "next/link";
 
 export default function LandingPage() {
-  const [email, setEmail] = useState("");
-
   return (
     <div className="min-h-screen bg-background">
       <nav className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
@@ -109,18 +104,12 @@ export default function LandingPage() {
           <p className="text-background/70 mb-8 max-w-md mx-auto">
             Free for your first care circle. No credit card needed.
           </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center max-w-md mx-auto">
-            <input
-              type="email"
-              placeholder="Your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="flex-1 px-5 py-3 rounded-full bg-white/10 border border-white/20 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            <button className="bg-primary text-white px-8 py-3 rounded-full font-semibold hover:bg-primary-dark transition-colors whitespace-nowrap cursor-pointer">
-              Get Early Access
-            </button>
-          </div>
+          <Link
+            href="/signup"
+            className="inline-block bg-primary text-white px-8 py-3 rounded-full font-semibold hover:bg-primary-dark transition-colors"
+          >
+            Create your care circle
+          </Link>
         </div>
       </section>
 
