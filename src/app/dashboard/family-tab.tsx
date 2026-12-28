@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { TimeZoneSelect } from "../time-zone-select";
 import type { CareCircle, CircleMember } from "@/lib/types";
 
-export function FamilyTab({ circle, onRemoved }: {
+export function FamilyTab({ circle, timeZone, onTimeZone, onRemoved }: {
   circle: CareCircle;
+  timeZone: string;
+  onTimeZone: (timeZone: string) => void;
   onRemoved: (memberId: string) => void;
 }) {
   const [link, setLink] = useState("");
@@ -21,9 +24,23 @@ export function FamilyTab({ circle, onRemoved }: {
     setCopied(false);
     try {
       const { createInviteLink } = await import("@/lib/queries");
-      setLink(await createInviteLink(circle.id, circle.currentUserId));
+      setLink(await createInviteLink(circle.id));
     } catch {
       setError("We couldn't create a link. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTimeZone = async (value: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { setTimeZone } = await import("@/lib/queries");
+      await setTimeZone(circle.id, value);
+      onTimeZone(value);
+    } catch {
+      setError("The time zone isn't changed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -126,6 +143,22 @@ export function FamilyTab({ circle, onRemoved }: {
           );
         })}
       </ul>
+
+      {isAdmin && (
+        <div className="bg-card rounded-xl border border-card-border p-4">
+          <label htmlFor="circle-time-zone" className="font-semibold text-sm mb-1 block">{circle.recipientName}&apos;s time zone</label>
+          <p className="text-sm text-muted mb-3">
+            Doses and days follow this clock for everyone in the circle.
+            {!circle.timeZone && " It isn't set yet, so each person sees their own time zone."}
+          </p>
+          <TimeZoneSelect id="circle-time-zone" value={timeZone} onChange={handleTimeZone} disabled={busy} />
+          {!circle.timeZone && (
+            <button onClick={() => handleTimeZone(timeZone)} disabled={busy} className="mt-3 text-sm text-primary font-medium disabled:opacity-50 cursor-pointer">
+              Use this time zone for everyone
+            </button>
+          )}
+        </div>
+      )}
 
       {isAdmin && (
         <div className="bg-card rounded-xl border border-card-border p-4">

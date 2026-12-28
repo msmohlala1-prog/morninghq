@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { pathAfterSignIn } from "@/lib/pending-invite";
 
 export default function LoginPage() {
@@ -66,6 +66,10 @@ export default function LoginPage() {
           Sign in to your care dashboard
         </p>
 
+        <Suspense>
+          <LinkProblem />
+        </Suspense>
+
         <button
           onClick={handleGoogleSignIn}
           className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-card-border bg-card hover:bg-muted-light transition-colors mb-4 cursor-pointer"
@@ -99,7 +103,12 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Password</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-sm font-medium">Password</label>
+              <Link href="/forgot-password" className="text-sm text-primary font-medium hover:text-primary-dark">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -140,5 +149,15 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+function LinkProblem() {
+  if (useSearchParams().get("error") !== "auth_failed") return null;
+  return (
+    <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mb-4">
+      That link has expired or was opened in a different browser. Sign in, or{" "}
+      <Link href="/forgot-password" className="underline">ask for a new password link</Link>.
+    </p>
   );
 }
