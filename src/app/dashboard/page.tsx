@@ -190,7 +190,7 @@ export default function Dashboard() {
           />
         )}
         {activeTab === "emergency" && (
-          <EmergencyTab info={emergencyInfo} medications={medications} />
+          <EmergencyTab info={emergencyInfo} medications={medications} circleId={circle.id} onInfoChange={setEmergencyInfo} />
         )}
         {activeTab === "feed" && (
           <FeedTab checkIns={checkIns} medicationLogs={medicationLogs} circle={circle} />
@@ -525,37 +525,20 @@ function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: 
   );
 }
 
-function EmergencyTab({ info, medications }: { info: EmergencyInfo | null; medications: Medication[] }) {
-  if (!info) {
-    return (
-      <div className="space-y-4">
-        <div className="bg-accent-red-light/50 border border-accent-red/20 rounded-xl p-4 flex items-start gap-3">
-          <Shield className="w-5 h-5 text-accent-red mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-accent-red">Emergency Info Card</p>
-            <p className="text-xs text-accent-red/70 mt-0.5">
-              No emergency info set up yet. Add blood type, allergies, and contacts.
-            </p>
-          </div>
-        </div>
+function EmergencyTab({ info, medications, circleId, onInfoChange }: {
+  info: EmergencyInfo | null; medications: Medication[]; circleId: string;
+  onInfoChange: (info: EmergencyInfo) => void;
+}) {
+  const [editing, setEditing] = useState(false);
 
-        {medications.length > 0 && (
-          <div className="bg-card rounded-xl border border-card-border p-4">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <Pill className="w-4 h-4 text-primary" />
-              Current Medications
-            </h3>
-            <div className="space-y-2">
-              {medications.map((med) => (
-                <div key={med.id} className="flex items-center justify-between py-1.5">
-                  <span className="text-sm font-medium">{med.name}</span>
-                  <span className="text-sm text-muted">{med.dosage} &middot; {med.frequency}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+  if (editing || !info) {
+    return (
+      <EmergencyForm
+        circleId={circleId}
+        existing={info}
+        onSave={(saved) => { onInfoChange(saved); setEditing(false); }}
+        onCancel={info ? () => setEditing(false) : undefined}
+      />
     );
   }
 
@@ -563,12 +546,18 @@ function EmergencyTab({ info, medications }: { info: EmergencyInfo | null; medic
     <div className="space-y-4">
       <div className="bg-accent-red-light/50 border border-accent-red/20 rounded-xl p-4 flex items-start gap-3">
         <Shield className="w-5 h-5 text-accent-red mt-0.5" />
-        <div>
+        <div className="flex-1">
           <p className="text-sm font-medium text-accent-red">Emergency Info Card</p>
           <p className="text-xs text-accent-red/70 mt-0.5">
-            Show this to paramedics or ER staff. Tap &quot;Share&quot; to send as a link.
+            Show this to paramedics or ER staff.
           </p>
         </div>
+        <button
+          onClick={() => setEditing(true)}
+          className="text-xs text-primary font-medium hover:text-primary-dark cursor-pointer"
+        >
+          Edit
+        </button>
       </div>
 
       <div className="bg-card rounded-xl border border-card-border divide-y divide-card-border">
@@ -626,6 +615,214 @@ function EmergencyTab({ info, medications }: { info: EmergencyInfo | null; medic
           <p className="text-sm text-muted">{info.additionalNotes}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function EmergencyForm({ circleId, existing, onSave, onCancel }: {
+  circleId: string;
+  existing: EmergencyInfo | null;
+  onSave: (info: EmergencyInfo) => void;
+  onCancel?: () => void;
+}) {
+  const [bloodType, setBloodType] = useState(existing?.bloodType || "");
+  const [allergies, setAllergies] = useState(existing?.allergies.join(", ") || "");
+  const [doctorName, setDoctorName] = useState(existing?.doctorName || "");
+  const [doctorPhone, setDoctorPhone] = useState(existing?.doctorPhone || "");
+  const [insuranceInfo, setInsuranceInfo] = useState(existing?.insuranceInfo || "");
+  const [additionalNotes, setAdditionalNotes] = useState(existing?.additionalNotes || "");
+  const [contacts, setContacts] = useState<{ name: string; phone: string; relationship: string }[]>(
+    existing?.emergencyContacts.length ? existing.emergencyContacts : [{ name: "", phone: "", relationship: "" }]
+  );
+  const [saving, setSaving] = useState(false);
+
+  const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+  const updateContact = (i: number, field: string, value: string) => {
+    const updated = [...contacts];
+    updated[i] = { ...updated[i], [field]: value };
+    setContacts(updated);
+  };
+
+  const addContact = () => setContacts([...contacts, { name: "", phone: "", relationship: "" }]);
+
+  const removeContact = (i: number) => {
+    if (contacts.length <= 1) return;
+    setContacts(contacts.filter((_, idx) => idx !== i));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const { saveEmergencyInfo } = await import("@/lib/queries");
+      const result = await saveEmergencyInfo(circleId, {
+        bloodType,
+        allergies: allergies.split(",").map((a) => a.trim()).filter(Boolean),
+        doctorName,
+        doctorPhone,
+        insuranceInfo,
+        emergencyContacts: contacts.filter((c) => c.name && c.phone),
+        additionalNotes: additionalNotes || undefined,
+      });
+      if (result) onSave(result);
+    } catch (err) {
+      console.error("Failed to save emergency info:", err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="bg-card rounded-xl border border-card-border p-6">
+      <h2 className="text-lg font-semibold mb-1">
+        {existing ? "Edit Emergency Info" : "Set Up Emergency Info"}
+      </h2>
+      <p className="text-sm text-muted mb-6">
+        This card can be shown to paramedics or ER staff in an emergency.
+      </p>
+
+      <div className="space-y-5">
+        <div>
+          <label className="text-sm font-medium mb-2 block">Blood Type</label>
+          <div className="flex flex-wrap gap-2">
+            {bloodTypes.map((bt) => (
+              <button
+                key={bt}
+                onClick={() => setBloodType(bloodType === bt ? "" : bt)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all cursor-pointer ${
+                  bloodType === bt
+                    ? "border-primary bg-primary-light text-primary-dark"
+                    : "border-card-border hover:border-primary/30"
+                }`}
+              >
+                {bt}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-medium mb-1.5 block">Allergies</label>
+          <input
+            type="text"
+            value={allergies}
+            onChange={(e) => setAllergies(e.target.value)}
+            placeholder="e.g. Penicillin, Peanuts, Latex (comma-separated)"
+            className="w-full px-4 py-3 rounded-xl border border-card-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">Doctor Name</label>
+            <input
+              type="text"
+              value={doctorName}
+              onChange={(e) => setDoctorName(e.target.value)}
+              placeholder="Dr. Smith"
+              className="w-full px-4 py-3 rounded-xl border border-card-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">Doctor Phone</label>
+            <input
+              type="tel"
+              value={doctorPhone}
+              onChange={(e) => setDoctorPhone(e.target.value)}
+              placeholder="(555) 123-4567"
+              className="w-full px-4 py-3 rounded-xl border border-card-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-medium mb-1.5 block">Insurance Info</label>
+          <input
+            type="text"
+            value={insuranceInfo}
+            onChange={(e) => setInsuranceInfo(e.target.value)}
+            placeholder="e.g. Blue Cross Blue Shield, Policy #12345"
+            className="w-full px-4 py-3 rounded-xl border border-card-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <label className="text-sm font-medium">Emergency Contacts</label>
+            <button
+              onClick={addContact}
+              className="text-xs text-primary font-medium hover:text-primary-dark cursor-pointer flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" /> Add Contact
+            </button>
+          </div>
+          <div className="space-y-3">
+            {contacts.map((contact, i) => (
+              <div key={i} className="bg-background rounded-xl border border-card-border p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted font-medium">Contact {i + 1}</span>
+                  {contacts.length > 1 && (
+                    <button onClick={() => removeContact(i)} className="text-muted hover:text-accent-red cursor-pointer">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={contact.name}
+                    onChange={(e) => updateContact(i, "name", e.target.value)}
+                    placeholder="Name"
+                    className="px-3 py-2 rounded-lg border border-card-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  />
+                  <input
+                    type="tel"
+                    value={contact.phone}
+                    onChange={(e) => updateContact(i, "phone", e.target.value)}
+                    placeholder="Phone"
+                    className="px-3 py-2 rounded-lg border border-card-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  />
+                  <input
+                    type="text"
+                    value={contact.relationship}
+                    onChange={(e) => updateContact(i, "relationship", e.target.value)}
+                    placeholder="Relationship"
+                    className="px-3 py-2 rounded-lg border border-card-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-medium mb-1.5 block">Additional Notes</label>
+          <textarea
+            value={additionalNotes}
+            onChange={(e) => setAdditionalNotes(e.target.value)}
+            placeholder="e.g. Has a pacemaker, DNR on file, wheelchair user"
+            className="w-full border border-card-border rounded-xl p-3 text-sm resize-none h-20 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-background"
+          />
+        </div>
+
+        <div className="flex gap-3">
+          {onCancel && (
+            <button
+              onClick={onCancel}
+              className="flex-1 py-3 rounded-xl border border-card-border font-medium text-sm hover:bg-muted-light transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex-1 py-3 rounded-xl bg-primary text-white font-medium text-sm hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? "Saving..." : existing ? "Update Info" : "Save Emergency Info"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

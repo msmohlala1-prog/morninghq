@@ -212,6 +212,71 @@ export async function getEmergencyInfo(circleId: string): Promise<EmergencyInfo 
   };
 }
 
+export async function saveEmergencyInfo(
+  circleId: string,
+  info: {
+    bloodType: string;
+    allergies: string[];
+    doctorName: string;
+    doctorPhone: string;
+    insuranceInfo: string;
+    emergencyContacts: { name: string; phone: string; relationship: string }[];
+    additionalNotes?: string;
+  }
+): Promise<EmergencyInfo | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const payload = {
+    circle_id: circleId,
+    blood_type: info.bloodType || null,
+    allergies: info.allergies.filter(Boolean),
+    doctor_name: info.doctorName || null,
+    doctor_phone: info.doctorPhone || null,
+    insurance_info: info.insuranceInfo || null,
+    emergency_contacts: info.emergencyContacts.filter((c) => c.name && c.phone),
+    additional_notes: info.additionalNotes || null,
+  };
+
+  const { data: existing } = await supabase
+    .from("emergency_info")
+    .select("id")
+    .eq("circle_id", circleId)
+    .single();
+
+  let data;
+  if (existing) {
+    const { data: updated } = await supabase
+      .from("emergency_info")
+      .update(payload)
+      .eq("id", existing.id)
+      .select()
+      .single();
+    data = updated;
+  } else {
+    const { data: inserted } = await supabase
+      .from("emergency_info")
+      .insert(payload)
+      .select()
+      .single();
+    data = inserted;
+  }
+
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    circleId: data.circle_id,
+    bloodType: data.blood_type,
+    allergies: data.allergies || [],
+    doctorName: data.doctor_name,
+    doctorPhone: data.doctor_phone,
+    insuranceInfo: data.insurance_info,
+    emergencyContacts: data.emergency_contacts || [],
+    additionalNotes: data.additional_notes,
+  };
+}
+
 export async function signOut() {
   const supabase = getSupabase();
   if (!supabase) return;
