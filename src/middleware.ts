@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const protectedPaths = ["/dashboard", "/onboarding", "/reset-password"];
+  const protectedPaths = ["/dashboard", "/onboarding", "/account", "/reset-password"];
   const isProtected = protectedPaths.some((p) =>
     request.nextUrl.pathname.startsWith(p)
   );
@@ -53,5 +53,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/reset-password", "/login", "/signup"],
+  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/account", "/reset-password", "/login", "/signup"],
 };

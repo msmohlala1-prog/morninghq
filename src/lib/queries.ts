@@ -357,6 +357,111 @@ export async function removeMember(circleId: string, userId: string) {
   if (!data?.length) throw new Error("Member was not removed");
 }
 
+// Change this whenever the terms, privacy policy or permission wording changes in a
+// way people should agree to again.
+export const CONSENT_VERSION = "2026-12-29";
+
+export type ConsentKind = "terms" | "recipient_permission";
+
+/** What this person still has to agree to before opening the circle. */
+export async function getMissingConsents(circle: CareCircle): Promise<ConsentKind[]> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from("consents").select("kind, circle_id").eq("version", CONSENT_VERSION);
+  if (error) throw error;
+
+  const missing: ConsentKind[] = [];
+  if (!data.some((c) => c.kind === "terms")) missing.push("terms");
+  if (circle.createdBy === circle.currentUserId && !data.some((c) => c.kind === "recipient_permission" && c.circle_id === circle.id)) {
+    missing.push("recipient_permission");
+  }
+  return missing;
+}
+
+export async function recordConsents(circleId: string, kinds: ConsentKind[]) {
+  const supabase = getSupabase();
+  for (const kind of kinds) {
+    const { error } = await supabase
+      .from("consents")
+      .insert({ kind, version: CONSENT_VERSION, circle_id: kind === "recipient_permission" ? circleId : null });
+    // Already recorded, for example in another tab.
+    if (error && error.code !== "23505") throw error;
+  }
+}
+
+/** Call only once the person has agreed to the terms and confirmed permission. */
+export async function createCircle(details: {
+  name: string; recipientName: string; recipientAge: number | null; conditions: string[]; timeZone: string;
+}): Promise<string> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc("create_care_circle", {
+    circle_name: details.name,
+    recipient_name: details.recipientName,
+    recipient_age: details.recipientAge,
+    conditions: details.conditions,
+    time_zone: details.timeZone,
+    consent_version: CONSENT_VERSION,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export interface AccountSummary {
+  email: string;
+  ownCircles: { id: string; name: string; recipientName: string }[];
+}
+
+export async function getAccount(): Promise<AccountSummary> {
+  const supabase = getSupabase();
+  const user = await requireUser(supabase);
+  const { data, error } = await supabase
+    .from("care_circles")
+    .select("id, name, recipient_name")
+    .eq("created_by", user.id)
+    .order("created_at");
+  if (error) throw error;
+  return {
+    email: user.email ?? "",
+    ownCircles: data.map((c) => ({ id: c.id, name: c.name, recipientName: c.recipient_name })),
+  };
+}
+
+/** Everything the signed-in person can see, as stored. */
+export async function exportMyData() {
+  const supabase = getSupabase();
+  await requireUser(supabase);
+
+  // The database returns at most 1,000 rows at a time.
+  const all = async (table: string) => {
+    const rows: Record<string, unknown>[] = [];
+    for (;;) {
+      const { data, error } = await supabase.from(table).select("*").order("id").range(rows.length, rows.length + 999);
+      if (error) throw error;
+      if (!data.length) return rows;
+      rows.push(...data);
+    }
+  };
+
+  const tables = ["profiles", "care_circles", "circle_members", "medications", "medication_logs", "check_ins", "emergency_info", "consents"];
+  const contents = await Promise.all(tables.map(all));
+  return { exported_at: new Date().toISOString(), ...Object.fromEntries(tables.map((t, i) => [t, contents[i]])) };
+}
+
+export async function deleteCircle(circleId: string) {
+  const supabase = getSupabase();
+  // Ask for the deleted row back: a refused delete is not an error, just empty.
+  const { data, error } = await supabase.from("care_circles").delete().eq("id", circleId).select("id");
+  if (error) throw error;
+  if (!data.length) throw new Error("Circle was not deleted");
+}
+
+export async function deleteMyAccount() {
+  const supabase = getSupabase();
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) throw error;
+  // The account no longer exists, so only this browser's session is left to clear.
+  await supabase.auth.signOut({ scope: "local" });
+}
+
 export async function signOut() {
   const supabase = getSupabase();
   await supabase.auth.signOut();

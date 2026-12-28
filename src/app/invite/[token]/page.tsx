@@ -120,7 +120,8 @@ function InviteContent() {
         </div>
 
         <p className="text-xs text-muted">
-          By joining, you agree to our Terms of Service and Privacy Policy.
+          We&apos;ll ask you to agree to our <Link href="/terms" className="underline">Terms of Service</Link> and{" "}
+          <Link href="/privacy" className="underline">Privacy Policy</Link> before you see anything.
         </p>
       </div>
     </div>
