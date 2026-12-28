@@ -119,7 +119,10 @@ export default function LandingPage() {
             <Sun className="w-5 h-5" />
             <span className="text-sm">MorningHQ</span>
           </div>
-          <p className="text-sm text-muted">Made with care for families who care.</p>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="text-sm text-muted hover:text-foreground transition-colors">Privacy Policy</Link>
+            <Link href="/terms" className="text-sm text-muted hover:text-foreground transition-colors">Terms of Service</Link>
+          </div>
         </div>
       </footer>
     </div>
