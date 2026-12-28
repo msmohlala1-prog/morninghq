@@ -1,27 +1,17 @@
 -- MorningHQ Database Schema
--- Run this in your Supabase SQL Editor (supabase.com > project > SQL Editor)
+-- The starting database, matching the live project on 2026-12-28.
+-- For a new project, run this first, then every file in supabase/migrations in order.
 
 -- 1. Profiles (extends Supabase auth.users)
 create table public.profiles (
   id uuid references auth.users on delete cascade primary key,
   full_name text not null,
   email text not null,
-  avatar_color text not null default '#F59E0B',
+  avatar_color text not null default '#7C3AED',
   created_at timestamptz not null default now()
 );
 
 alter table public.profiles enable row level security;
-
-create policy "Users can read profiles of their circle members"
-  on public.profiles for select
-  using (
-    id = auth.uid()
-    or id in (
-      select cm2.user_id from public.circle_members cm1
-      join public.circle_members cm2 on cm1.circle_id = cm2.circle_id
-      where cm1.user_id = auth.uid()
-    )
-  );
 
 create policy "Users can update their own profile"
   on public.profiles for update using (id = auth.uid());
@@ -30,7 +20,7 @@ create policy "Users can update their own profile"
 create or replace function public.handle_new_user()
 returns trigger as $$
 declare
-  colors text[] := array['#F59E0B','#3B82F6','#EC4899','#22C55E','#8B5CF6','#EF4444','#06B6D4','#F97316'];
+  colors text[] := array['#7C3AED','#3B82F6','#EC4899','#22C55E','#8B5CF6','#EF4444','#06B6D4','#F97316'];
 begin
   insert into public.profiles (id, full_name, email, avatar_color)
   values (
@@ -60,21 +50,9 @@ create table public.care_circles (
 
 alter table public.care_circles enable row level security;
 
-create policy "Circle members can read their circles"
-  on public.care_circles for select
-  using (
-    id in (select circle_id from public.circle_members where user_id = auth.uid())
-  );
-
 create policy "Authenticated users can create circles"
   on public.care_circles for insert
   with check (auth.uid() = created_by);
-
-create policy "Circle admins can update their circles"
-  on public.care_circles for update
-  using (
-    id in (select circle_id from public.circle_members where user_id = auth.uid() and role = 'admin')
-  );
 
 -- 3. Circle Members
 create table public.circle_members (
@@ -87,19 +65,6 @@ create table public.circle_members (
 );
 
 alter table public.circle_members enable row level security;
-
-create policy "Circle members can see other members"
-  on public.circle_members for select
-  using (
-    circle_id in (select circle_id from public.circle_members where user_id = auth.uid())
-  );
-
-create policy "Admins can add members"
-  on public.circle_members for insert
-  with check (
-    circle_id in (select circle_id from public.circle_members where user_id = auth.uid() and role = 'admin')
-    or not exists (select 1 from public.circle_members where circle_id = circle_members.circle_id)
-  );
 
 -- 4. Medications
 create table public.medications (
@@ -226,3 +191,41 @@ create policy "Circle admins can create invites"
 create policy "Invite can be updated to accepted"
   on public.invites for update
   using (true);
+
+-- 9. Policies that need circle_members to exist first
+-- Reads memberships without triggering circle_members' own policies (avoids recursion)
+create or replace function public.get_my_circle_ids()
+returns setof uuid
+language sql stable security definer set search_path to 'public'
+as $$
+  select circle_id from circle_members where user_id = auth.uid();
+$$;
+
+create policy "Users can read profiles of their circle members"
+  on public.profiles for select
+  using (
+    id = auth.uid()
+    or id in (select user_id from public.circle_members where circle_id in (select public.get_my_circle_ids()))
+  );
+
+create policy "Users can insert their own profile"
+  on public.profiles for insert with check (id = auth.uid());
+
+create policy "Circle members can read their circles"
+  on public.care_circles for select
+  using (id in (select public.get_my_circle_ids()) or created_by = auth.uid());
+
+create policy "Circle admins can update their circles"
+  on public.care_circles for update
+  using (id in (select public.get_my_circle_ids()));
+
+create policy "Circle members can see other members"
+  on public.circle_members for select
+  using (circle_id in (select public.get_my_circle_ids()));
+
+create policy "Users can add members"
+  on public.circle_members for insert
+  with check (
+    circle_id in (select id from public.care_circles where created_by = auth.uid())
+    or circle_id in (select public.get_my_circle_ids())
+  );

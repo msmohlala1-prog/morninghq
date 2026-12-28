@@ -3,7 +3,8 @@
 import { useState, Suspense } from "react";
 import { Sun, Users, ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { forgetInvite, rememberInvite } from "@/lib/pending-invite";
 
 export default function InvitePage() {
   return (
@@ -22,11 +23,14 @@ export default function InvitePage() {
 function InviteContent() {
   const params = useParams();
   const token = params.token as string;
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState("");
 
   const handleAccept = async () => {
     setLoading(true);
+    setError("");
     try {
       const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
@@ -34,35 +38,26 @@ function InviteContent() {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
-        window.location.href = `/signup?next=/invite/${token}`;
+        rememberInvite(token);
+        router.push("/signup");
         return;
       }
 
-      const { data: invite } = await supabase
-        .from("invites")
-        .select("*")
-        .eq("token", token)
-        .eq("accepted", false)
-        .single();
-
-      if (!invite) {
-        return;
-      }
-
-      await supabase.from("circle_members").insert({
-        circle_id: invite.circle_id,
-        user_id: user.id,
-        role: "member",
+      const { data: result, error: acceptError } = await supabase.rpc("accept_invite", {
+        invite_token: token,
       });
+      if (acceptError) throw acceptError;
 
-      await supabase
-        .from("invites")
-        .update({ accepted: true })
-        .eq("id", invite.id);
-
-      setAccepted(true);
+      forgetInvite();
+      if (result === "joined" || result === "already_member") {
+        setAccepted(true);
+      } else if (result === "expired") {
+        setError("This invite has expired. Ask your family member for a new link.");
+      } else {
+        setError("This invite isn't valid or has already been used. Ask your family member for a new link.");
+      }
     } catch {
-      // Handle error
+      setError("We couldn't add you to the circle. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -110,6 +105,10 @@ function InviteContent() {
             You&apos;ll be able to track medications, log check-ins, and
             coordinate care together.
           </p>
+
+          {error && (
+            <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mb-4">{error}</p>
+          )}
 
           <button
             onClick={handleAccept}

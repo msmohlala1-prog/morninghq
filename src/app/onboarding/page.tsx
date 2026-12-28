@@ -366,10 +366,10 @@ export default function OnboardingPage() {
 
             <div className="bg-card rounded-xl border border-card-border p-6 text-center mb-6">
               <p className="text-sm text-muted mb-4">
-                Share this link to invite people to {recipientName}&apos;s care circle:
+                Share this link to invite someone to {recipientName}&apos;s care circle:
               </p>
               <div className="bg-muted-light rounded-lg px-4 py-3 text-sm font-mono break-all mb-4">
-                {inviteLink || "Loading..."}
+                {inviteLink || "We couldn't create a link. You can make one from the Family tab."}
               </div>
               <button
                 onClick={() => {
@@ -382,7 +382,7 @@ export default function OnboardingPage() {
             </div>
 
             <p className="text-xs text-muted text-center mb-8">
-              Anyone with this link can join the care circle. You can remove members anytime.
+              This link works for one person and expires after 7 days. You can create more links and remove members from the Family tab.
             </p>
 
             <button

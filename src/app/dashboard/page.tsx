@@ -4,13 +4,14 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Sun, Pill, Heart, Shield, Activity, Plus, Check, X,
   Clock, AlertTriangle, Phone, Droplets, Stethoscope,
-  MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut
+  MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut, Users
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FamilyTab } from "./family-tab";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
 
-type Tab = "medications" | "checkins" | "emergency" | "feed";
+type Tab = "medications" | "checkins" | "emergency" | "feed" | "family";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<Tab>("medications");
@@ -81,6 +82,7 @@ export default function Dashboard() {
     { id: "checkins" as Tab, label: "Check-ins", icon: Heart, count: checkIns.length || undefined },
     { id: "emergency" as Tab, label: "Emergency", icon: Shield },
     { id: "feed" as Tab, label: "Activity", icon: Activity },
+    { id: "family" as Tab, label: "Family", icon: Users },
   ];
 
   return (
@@ -160,7 +162,7 @@ export default function Dashboard() {
               }`}
             >
               <tab.icon className="w-4 h-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="sr-only sm:not-sr-only">{tab.label}</span>
               {tab.count && (
                 <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                   activeTab === tab.id ? "bg-primary-light text-primary-dark" : "bg-card-border"
@@ -194,6 +196,12 @@ export default function Dashboard() {
         )}
         {activeTab === "feed" && (
           <FeedTab checkIns={checkIns} medicationLogs={medicationLogs} circle={circle} />
+        )}
+        {activeTab === "family" && (
+          <FamilyTab
+            circle={circle}
+            onRemoved={(id) => setCircle({ ...circle, members: circle.members.filter((m) => m.id !== id) })}
+          />
         )}
       </main>
     </div>

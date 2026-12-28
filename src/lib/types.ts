@@ -5,6 +5,8 @@ export interface CareCircle {
   recipientAge: number;
   conditions: string[];
   members: CircleMember[];
+  createdBy: string;
+  currentUserId: string;
   createdAt: string;
 }
 

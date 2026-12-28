@@ -12,6 +12,8 @@ export const mockCircle: CareCircle = {
     { id: "3", name: "Emily", email: "emily@email.com", role: "member", avatarColor: "#EC4899" },
   ],
   createdAt: "2026-12-01",
+  createdBy: "1",
+  currentUserId: "1",
 };
 
 export const mockMedications: Medication[] = [
