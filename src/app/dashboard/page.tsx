@@ -1,0 +1,740 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  Sun, Pill, Heart, Shield, Activity, Plus, Check, X,
+  Clock, AlertTriangle, Phone, Droplets, Stethoscope,
+  MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
+
+type Tab = "medications" | "checkins" | "emergency" | "feed";
+
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState<Tab>("medications");
+  const [showCheckInForm, setShowCheckInForm] = useState(false);
+  const [circle, setCircle] = useState<CareCircle | null>(null);
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [medicationLogs, setMedicationLogs] = useState<MedicationLog[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [emergencyInfo, setEmergencyInfo] = useState<EmergencyInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  const loadData = useCallback(async () => {
+    try {
+      const { getUserCircle, getMedications, getMedicationLogs, getCheckIns, getEmergencyInfo } = await import("@/lib/queries");
+      const circleData = await getUserCircle();
+      if (!circleData) {
+        router.push("/onboarding");
+        return;
+      }
+      setCircle(circleData);
+
+      const [meds, logs, cis, emer] = await Promise.all([
+        getMedications(circleData.id),
+        getMedicationLogs(circleData.id),
+        getCheckIns(circleData.id),
+        getEmergencyInfo(circleData.id),
+      ]);
+      setMedications(meds);
+      setMedicationLogs(logs);
+      setCheckIns(cis);
+      setEmergencyInfo(emer);
+    } catch (err) {
+      console.error("Failed to load dashboard data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  const handleSignOut = async () => {
+    const { signOut } = await import("@/lib/queries");
+    await signOut();
+    router.push("/login");
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-3" />
+          <p className="text-muted text-sm">Loading your care circle...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!circle) return null;
+
+  const takenCount = medicationLogs.filter((l) => l.status === "taken").length;
+  const totalMeds = medications.length;
+  const pendingCount = totalMeds - takenCount;
+  const latestCheckIn = checkIns[0];
+
+  const tabs = [
+    { id: "medications" as Tab, label: "Medications", icon: Pill, count: totalMeds || undefined },
+    { id: "checkins" as Tab, label: "Check-ins", icon: Heart, count: checkIns.length || undefined },
+    { id: "emergency" as Tab, label: "Emergency", icon: Shield },
+    { id: "feed" as Tab, label: "Activity", icon: Activity },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="bg-card border-b border-card-border sticky top-0 z-10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <Sun className="w-6 h-6 text-primary" />
+            <span className="font-semibold">MorningHQ</span>
+          </Link>
+          <div className="flex items-center gap-3">
+            <div className="flex -space-x-2">
+              {circle.members.map((m) => (
+                <div
+                  key={m.id}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-card"
+                  style={{ backgroundColor: m.avatarColor }}
+                  title={m.name}
+                >
+                  {m.name[0]}
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={handleSignOut}
+              className="w-8 h-8 rounded-full border border-card-border flex items-center justify-center hover:bg-muted-light transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4 text-muted" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold mb-1">{circle.name}</h1>
+          <p className="text-muted text-sm">
+            {circle.recipientName}{circle.recipientAge ? `, ${circle.recipientAge}` : ""}
+            {circle.conditions.length > 0 && <> &middot; {circle.conditions.join(", ")}</>}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          <StatusCard
+            label="Today's Meds"
+            value={totalMeds > 0 ? `${takenCount}/${totalMeds}` : "None"}
+            sub={pendingCount > 0 ? `${pendingCount} pending` : "All done"}
+            color="text-primary"
+            bgColor="bg-primary-light"
+          />
+          <StatusCard
+            label="Last Check-in"
+            value={latestCheckIn ? capitalize(latestCheckIn.mood) : "None"}
+            sub={latestCheckIn ? formatDate(latestCheckIn.createdAt) : "No check-ins yet"}
+            color="text-accent-green"
+            bgColor="bg-accent-green-light"
+          />
+          <StatusCard
+            label="Pain Level"
+            value={latestCheckIn ? capitalize(latestCheckIn.pain) : "N/A"}
+            sub={latestCheckIn ? "" : "Log a check-in"}
+            color="text-orange-500"
+            bgColor="bg-orange-50"
+          />
+        </div>
+
+        <div className="flex gap-1 bg-muted-light rounded-xl p-1 mb-6 overflow-x-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === tab.id
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              <tab.icon className="w-4 h-4" />
+              <span className="hidden sm:inline">{tab.label}</span>
+              {tab.count && (
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                  activeTab === tab.id ? "bg-primary-light text-primary-dark" : "bg-card-border"
+                }`}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "medications" && (
+          <MedicationsTab
+            circleId={circle.id}
+            medications={medications}
+            logs={medicationLogs}
+            onLogsChange={setMedicationLogs}
+          />
+        )}
+        {activeTab === "checkins" && (
+          <CheckInsTab
+            circle={circle}
+            checkIns={checkIns}
+            showForm={showCheckInForm}
+            setShowForm={setShowCheckInForm}
+            onNewCheckIn={(ci) => setCheckIns([ci, ...checkIns])}
+          />
+        )}
+        {activeTab === "emergency" && (
+          <EmergencyTab info={emergencyInfo} medications={medications} />
+        )}
+        {activeTab === "feed" && (
+          <FeedTab checkIns={checkIns} medicationLogs={medicationLogs} circle={circle} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function StatusCard({ label, value, sub, color, bgColor }: {
+  label: string; value: string; sub: string; color: string; bgColor: string;
+}) {
+  return (
+    <div className={`${bgColor} rounded-xl p-4`}>
+      <p className="text-xs text-muted mb-1">{label}</p>
+      <p className={`text-xl font-bold ${color}`}>{value}</p>
+      <p className="text-xs text-muted mt-1">{sub}</p>
+    </div>
+  );
+}
+
+function MedicationsTab({ circleId, medications, logs, onLogsChange }: {
+  circleId: string; medications: Medication[]; logs: MedicationLog[];
+  onLogsChange: (logs: MedicationLog[]) => void;
+}) {
+  const getLatestLog = (medId: string) => logs.find((l) => l.medicationId === medId);
+
+  const toggleStatus = async (medId: string) => {
+    const existing = getLatestLog(medId);
+    if (existing && existing.status === "taken") {
+      onLogsChange(logs.filter((l) => l.id !== existing.id));
+    } else {
+      try {
+        const { logMedication } = await import("@/lib/queries");
+        const result = await logMedication(medId, circleId, "taken");
+        if (result) {
+          onLogsChange([
+            { id: result.id, medicationId: medId, status: "taken", loggedBy: "You", loggedAt: new Date().toISOString() },
+            ...logs,
+          ]);
+        }
+      } catch {
+        onLogsChange([
+          { id: Date.now().toString(), medicationId: medId, status: "taken", loggedBy: "You", loggedAt: new Date().toISOString() },
+          ...logs,
+        ]);
+      }
+    }
+  };
+
+  if (medications.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Pill className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
+        <h3 className="font-semibold mb-1">No medications yet</h3>
+        <p className="text-sm text-muted">Medications added during onboarding will appear here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold">Today&apos;s Schedule</h2>
+      </div>
+
+      {medications.map((med) => {
+        const log = getLatestLog(med.id);
+        const isTaken = log?.status === "taken";
+        const isMissed = log?.status === "missed";
+
+        return (
+          <div
+            key={med.id}
+            className={`bg-card rounded-xl border p-4 flex items-center gap-4 transition-all ${
+              isTaken ? "border-accent-green/30 bg-accent-green-light/30" :
+              isMissed ? "border-accent-red/30 bg-accent-red-light/30" :
+              "border-card-border"
+            }`}
+          >
+            <button
+              onClick={() => toggleStatus(med.id)}
+              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                isTaken ? "bg-accent-green text-white" :
+                isMissed ? "bg-accent-red text-white" :
+                "border-2 border-card-border hover:border-primary"
+              }`}
+            >
+              {isTaken && <Check className="w-5 h-5" />}
+              {isMissed && <X className="w-5 h-5" />}
+            </button>
+
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className={`font-semibold ${isTaken ? "line-through text-muted" : ""}`}>
+                  {med.name}
+                </h3>
+                <span className="text-xs text-muted bg-muted-light px-2 py-0.5 rounded-full">
+                  {med.dosage}
+                </span>
+              </div>
+              <p className="text-sm text-muted mt-0.5">
+                {med.times.map((t) => formatTime(t)).join(" & ")} &middot; {med.frequency}
+              </p>
+              {med.notes && <p className="text-xs text-muted mt-1 italic">{med.notes}</p>}
+            </div>
+
+            <div className="text-right shrink-0">
+              {isTaken && (
+                <div className="text-xs text-accent-green">
+                  <Check className="w-3 h-3 inline mr-1" />
+                  {log?.loggedBy} &middot; {formatLogTime(log?.loggedAt)}
+                </div>
+              )}
+              {isMissed && (
+                <div className="text-xs text-accent-red">
+                  <AlertTriangle className="w-3 h-3 inline mr-1" />
+                  Missed
+                </div>
+              )}
+              {!isTaken && !isMissed && (
+                <div className="text-xs text-muted">
+                  <Clock className="w-3 h-3 inline mr-1" />
+                  Pending
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: {
+  circle: CareCircle; checkIns: CheckIn[]; showForm: boolean;
+  setShowForm: (v: boolean) => void; onNewCheckIn: (ci: CheckIn) => void;
+}) {
+  const [mood, setMood] = useState<string>("");
+  const [energy, setEnergy] = useState<string>("");
+  const [pain, setPain] = useState<string>("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const moodOptions = [
+    { value: "good", label: "Good", emoji: "\u{1F60A}" },
+    { value: "okay", label: "Okay", emoji: "\u{1F610}" },
+    { value: "low", label: "Low", emoji: "\u{1F614}" },
+  ];
+
+  const energyOptions = [
+    { value: "high", label: "High", icon: TrendingUp },
+    { value: "medium", label: "Medium", icon: Minus },
+    { value: "low", label: "Low", icon: TrendingDown },
+  ];
+
+  const painOptions = [
+    { value: "none", label: "None" },
+    { value: "mild", label: "Mild" },
+    { value: "moderate", label: "Moderate" },
+    { value: "severe", label: "Severe" },
+  ];
+
+  const handleSave = async () => {
+    if (!mood || !energy || !pain) return;
+    setSaving(true);
+    try {
+      const { createCheckIn } = await import("@/lib/queries");
+      const result = await createCheckIn(circle.id, { mood, energy, pain, notes: notes || undefined });
+      if (result) {
+        onNewCheckIn({
+          id: result.id,
+          mood: mood as CheckIn["mood"],
+          energy: energy as CheckIn["energy"],
+          pain: pain as CheckIn["pain"],
+          notes: notes || undefined,
+          createdBy: "You",
+          createdAt: new Date().toISOString(),
+        } as CheckIn);
+      }
+      setShowForm(false);
+      setMood(""); setEnergy(""); setPain(""); setNotes("");
+    } catch (err) {
+      console.error("Check-in error:", err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div>
+      {!showForm ? (
+        <>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">Recent Check-ins</h2>
+            <button
+              onClick={() => setShowForm(true)}
+              className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark transition-colors cursor-pointer"
+            >
+              + New Check-in
+            </button>
+          </div>
+
+          {checkIns.length === 0 ? (
+            <div className="text-center py-12">
+              <Heart className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
+              <h3 className="font-semibold mb-1">No check-ins yet</h3>
+              <p className="text-sm text-muted">Tap &quot;+ New Check-in&quot; to log how {circle.recipientName} is doing today.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {checkIns.map((ci) => (
+                <div key={ci.id} className="bg-card rounded-xl border border-card-border p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold"
+                        style={{ backgroundColor: circle.members.find((m) => m.name === ci.createdBy)?.avatarColor || "#7C3AED" }}
+                      >
+                        {ci.createdBy[0]}
+                      </div>
+                      <span className="text-sm font-medium">{ci.createdBy}</span>
+                    </div>
+                    <span className="text-xs text-muted">{formatDate(ci.createdAt)}</span>
+                  </div>
+                  <div className="flex gap-3 mb-2">
+                    <Tag label={`Mood: ${ci.mood}`} variant={ci.mood === "good" ? "green" : ci.mood === "okay" ? "amber" : "red"} />
+                    <Tag label={`Energy: ${ci.energy}`} variant={ci.energy === "high" ? "green" : ci.energy === "medium" ? "amber" : "red"} />
+                    <Tag label={`Pain: ${ci.pain}`} variant={ci.pain === "none" ? "green" : ci.pain === "mild" ? "amber" : "red"} />
+                  </div>
+                  {ci.notes && <p className="text-sm text-muted mt-2">{ci.notes}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="bg-card rounded-xl border border-card-border p-6">
+          <h2 className="text-lg font-semibold mb-1">
+            How is {circle.recipientName} today?
+          </h2>
+          <p className="text-sm text-muted mb-6">Quick daily update for the family</p>
+
+          <div className="space-y-6">
+            <div>
+              <label className="text-sm font-medium mb-3 block">Mood</label>
+              <div className="flex gap-2">
+                {moodOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setMood(opt.value)}
+                    className={`flex-1 py-3 rounded-xl border text-center transition-all cursor-pointer ${
+                      mood === opt.value ? "border-primary bg-primary-light" : "border-card-border hover:border-primary/30"
+                    }`}
+                  >
+                    <span className="text-2xl block mb-1">{opt.emoji}</span>
+                    <span className="text-xs font-medium">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-3 block">Energy Level</label>
+              <div className="flex gap-2">
+                {energyOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setEnergy(opt.value)}
+                    className={`flex-1 py-3 rounded-xl border text-center transition-all cursor-pointer ${
+                      energy === opt.value ? "border-primary bg-primary-light" : "border-card-border hover:border-primary/30"
+                    }`}
+                  >
+                    <opt.icon className="w-5 h-5 mx-auto mb-1" />
+                    <span className="text-xs font-medium">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-3 block">Pain Level</label>
+              <div className="flex gap-2">
+                {painOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setPain(opt.value)}
+                    className={`flex-1 py-2.5 rounded-xl border text-center text-sm transition-all cursor-pointer ${
+                      pain === opt.value
+                        ? opt.value === "none" ? "border-accent-green bg-accent-green-light"
+                        : opt.value === "mild" ? "border-orange-400 bg-orange-50"
+                        : opt.value === "moderate" ? "border-orange-400 bg-orange-50"
+                        : "border-accent-red bg-accent-red-light"
+                        : "border-card-border hover:border-primary/30"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Notes (optional)</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="How was their day? Anything the family should know?"
+                className="w-full border border-card-border rounded-xl p-3 text-sm resize-none h-24 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-background"
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowForm(false)}
+                className="flex-1 py-3 rounded-xl border border-card-border font-medium text-sm hover:bg-muted-light transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={!mood || !energy || !pain || saving}
+                className="flex-1 py-3 rounded-xl bg-primary text-white font-medium text-sm hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? "Saving..." : "Save Check-in"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmergencyTab({ info, medications }: { info: EmergencyInfo | null; medications: Medication[] }) {
+  if (!info) {
+    return (
+      <div className="space-y-4">
+        <div className="bg-accent-red-light/50 border border-accent-red/20 rounded-xl p-4 flex items-start gap-3">
+          <Shield className="w-5 h-5 text-accent-red mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-accent-red">Emergency Info Card</p>
+            <p className="text-xs text-accent-red/70 mt-0.5">
+              No emergency info set up yet. Add blood type, allergies, and contacts.
+            </p>
+          </div>
+        </div>
+
+        {medications.length > 0 && (
+          <div className="bg-card rounded-xl border border-card-border p-4">
+            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+              <Pill className="w-4 h-4 text-primary" />
+              Current Medications
+            </h3>
+            <div className="space-y-2">
+              {medications.map((med) => (
+                <div key={med.id} className="flex items-center justify-between py-1.5">
+                  <span className="text-sm font-medium">{med.name}</span>
+                  <span className="text-sm text-muted">{med.dosage} &middot; {med.frequency}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-accent-red-light/50 border border-accent-red/20 rounded-xl p-4 flex items-start gap-3">
+        <Shield className="w-5 h-5 text-accent-red mt-0.5" />
+        <div>
+          <p className="text-sm font-medium text-accent-red">Emergency Info Card</p>
+          <p className="text-xs text-accent-red/70 mt-0.5">
+            Show this to paramedics or ER staff. Tap &quot;Share&quot; to send as a link.
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-xl border border-card-border divide-y divide-card-border">
+        {info.bloodType && <InfoRow icon={<Droplets className="w-4 h-4" />} label="Blood Type" value={info.bloodType} />}
+        {info.allergies.length > 0 && <InfoRow icon={<AlertTriangle className="w-4 h-4" />} label="Allergies" value={info.allergies.join(", ")} highlight />}
+        {info.doctorName && <InfoRow icon={<Stethoscope className="w-4 h-4" />} label="Doctor" value={`${info.doctorName}${info.doctorPhone ? ` \u2014 ${info.doctorPhone}` : ""}`} />}
+        {info.insuranceInfo && <InfoRow icon={<Shield className="w-4 h-4" />} label="Insurance" value={info.insuranceInfo} />}
+      </div>
+
+      {medications.length > 0 && (
+        <div className="bg-card rounded-xl border border-card-border p-4">
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+            <Pill className="w-4 h-4 text-primary" />
+            Current Medications
+          </h3>
+          <div className="space-y-2">
+            {medications.map((med) => (
+              <div key={med.id} className="flex items-center justify-between py-1.5">
+                <span className="text-sm font-medium">{med.name}</span>
+                <span className="text-sm text-muted">{med.dosage} &middot; {med.frequency}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {info.emergencyContacts.length > 0 && (
+        <div className="bg-card rounded-xl border border-card-border p-4">
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+            <Phone className="w-4 h-4 text-accent-blue" />
+            Emergency Contacts
+          </h3>
+          <div className="space-y-3">
+            {info.emergencyContacts.map((contact, i) => (
+              <div key={i} className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">{contact.name}</p>
+                  <p className="text-xs text-muted">{contact.relationship}</p>
+                </div>
+                <a href={`tel:${contact.phone}`} className="text-sm text-accent-blue font-medium">
+                  {contact.phone}
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {info.additionalNotes && (
+        <div className="bg-card rounded-xl border border-card-border p-4">
+          <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
+            <MessageCircle className="w-4 h-4 text-muted" />
+            Important Notes
+          </h3>
+          <p className="text-sm text-muted">{info.additionalNotes}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FeedTab({ checkIns, medicationLogs, circle }: {
+  checkIns: CheckIn[]; medicationLogs: MedicationLog[]; circle: CareCircle;
+}) {
+  const feedItems = [
+    ...checkIns.map((ci) => ({
+      id: `ci-${ci.id}`,
+      by: ci.createdBy,
+      message: `logged a check-in: mood ${ci.mood}, energy ${ci.energy}, pain ${ci.pain}`,
+      timestamp: ci.createdAt,
+      avatarColor: circle.members.find((m) => m.name === ci.createdBy)?.avatarColor || "#7C3AED",
+    })),
+    ...medicationLogs.map((ml) => ({
+      id: `ml-${ml.id}`,
+      by: ml.loggedBy,
+      message: `marked medication as ${ml.status}`,
+      timestamp: ml.loggedAt,
+      avatarColor: circle.members.find((m) => m.name === ml.loggedBy)?.avatarColor || "#7C3AED",
+    })),
+  ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+  if (feedItems.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Activity className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
+        <h3 className="font-semibold mb-1">No activity yet</h3>
+        <p className="text-sm text-muted">Actions like logging medications and check-ins will appear here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold mb-4">Family Activity</h2>
+      <div className="space-y-1">
+        {feedItems.map((item) => (
+          <div key={item.id} className="flex items-start gap-3 py-3 border-b border-card-border last:border-0">
+            <div
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5"
+              style={{ backgroundColor: item.avatarColor }}
+            >
+              {item.by[0]}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm">
+                <span className="font-medium">{item.by}</span>{" "}
+                <span className="text-muted">{item.message}</span>
+              </p>
+              <p className="text-xs text-muted mt-0.5">{formatDate(item.timestamp)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({ icon, label, value, highlight }: {
+  icon: React.ReactNode; label: string; value: string; highlight?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3 p-4">
+      <div className="text-muted mt-0.5">{icon}</div>
+      <div>
+        <p className="text-xs text-muted mb-0.5">{label}</p>
+        <p className={`text-sm font-medium ${highlight ? "text-accent-red" : ""}`}>{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function Tag({ label, variant }: { label: string; variant: "green" | "amber" | "red" }) {
+  const colors = {
+    green: "bg-accent-green-light text-accent-green",
+    amber: "bg-orange-50 text-orange-500",
+    red: "bg-accent-red-light text-accent-red",
+  };
+  return (
+    <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${colors[variant]}`}>
+      {label}
+    </span>
+  );
+}
+
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function formatTime(time: string) {
+  const [h, m] = time.split(":");
+  const hour = parseInt(h);
+  return `${hour > 12 ? hour - 12 : hour}:${m} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
+function formatLogTime(dateStr?: string) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  return `${d.getHours() > 12 ? d.getHours() - 12 : d.getHours()}:${d.getMinutes().toString().padStart(2, "0")} ${d.getHours() >= 12 ? "PM" : "AM"}`;
+}
+
+function formatDate(dateStr: string) {
+  const d = new Date(dateStr);
+  const now = new Date();
+  const diff = now.getTime() - d.getTime();
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}

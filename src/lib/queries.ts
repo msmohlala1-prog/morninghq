@@ -1,0 +1,219 @@
+import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "./types";
+
+function getSupabase() {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return null;
+  }
+  const { createClient } = require("@/lib/supabase/client");
+  return createClient();
+}
+
+export async function getUserCircle(): Promise<CareCircle | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data: membership } = await supabase
+    .from("circle_members")
+    .select("circle_id")
+    .limit(1)
+    .single();
+
+  if (!membership) return null;
+
+  const { data: circle } = await supabase
+    .from("care_circles")
+    .select("*")
+    .eq("id", membership.circle_id)
+    .single();
+
+  if (!circle) return null;
+
+  const { data: members } = await supabase
+    .from("circle_members")
+    .select(`
+      id,
+      role,
+      joined_at,
+      profiles:user_id (id, full_name, email, avatar_color)
+    `)
+    .eq("circle_id", circle.id);
+
+  return {
+    id: circle.id,
+    name: circle.name,
+    recipientName: circle.recipient_name,
+    recipientAge: circle.recipient_age,
+    conditions: circle.conditions || [],
+    createdAt: circle.created_at,
+    members: (members || []).map((m: Record<string, unknown>) => {
+      const profile = m.profiles as Record<string, unknown>;
+      return {
+        id: profile.id as string,
+        name: profile.full_name as string,
+        email: profile.email as string,
+        role: m.role as string,
+        avatarColor: profile.avatar_color as string,
+      };
+    }),
+  };
+}
+
+export async function getMedications(circleId: string): Promise<Medication[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const { data } = await supabase
+    .from("medications")
+    .select("*")
+    .eq("circle_id", circleId)
+    .eq("active", true)
+    .order("created_at");
+
+  return (data || []).map((m: Record<string, unknown>) => ({
+    id: m.id as string,
+    circleId: m.circle_id as string,
+    name: m.name as string,
+    dosage: m.dosage as string,
+    frequency: m.frequency as string,
+    times: m.times as string[],
+    notes: m.notes as string | undefined,
+  }));
+}
+
+export async function getMedicationLogs(circleId: string, date?: string): Promise<MedicationLog[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const logDate = date || new Date().toISOString().split("T")[0];
+
+  const { data } = await supabase
+    .from("medication_logs")
+    .select(`
+      *,
+      profiles:logged_by (full_name)
+    `)
+    .eq("circle_id", circleId)
+    .eq("log_date", logDate);
+
+  return (data || []).map((l: Record<string, unknown>) => {
+    const profile = l.profiles as Record<string, unknown>;
+    return {
+      id: l.id as string,
+      medicationId: l.medication_id as string,
+      status: l.status as "taken" | "missed" | "skipped",
+      loggedBy: profile.full_name as string,
+      loggedAt: l.logged_at as string,
+    };
+  });
+}
+
+export async function logMedication(
+  medicationId: string,
+  circleId: string,
+  status: "taken" | "missed" | "skipped"
+) {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data } = await supabase
+    .from("medication_logs")
+    .insert({
+      medication_id: medicationId,
+      circle_id: circleId,
+      status,
+      logged_by: user.id,
+    })
+    .select()
+    .single();
+
+  return data;
+}
+
+export async function getCheckIns(circleId: string): Promise<CheckIn[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const { data } = await supabase
+    .from("check_ins")
+    .select(`
+      *,
+      profiles:created_by (full_name)
+    `)
+    .eq("circle_id", circleId)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  return (data || []).map((c: Record<string, unknown>) => {
+    const profile = c.profiles as Record<string, unknown>;
+    return {
+      id: c.id as string,
+      circleId: c.circle_id as string,
+      mood: c.mood as "good" | "okay" | "low",
+      energy: c.energy as "high" | "medium" | "low",
+      pain: c.pain as "none" | "mild" | "moderate" | "severe",
+      notes: c.notes as string | undefined,
+      createdBy: profile.full_name as string,
+      createdAt: c.created_at as string,
+    };
+  });
+}
+
+export async function createCheckIn(
+  circleId: string,
+  data: { mood: string; energy: string; pain: string; notes?: string }
+) {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: checkIn } = await supabase
+    .from("check_ins")
+    .insert({
+      circle_id: circleId,
+      ...data,
+      created_by: user.id,
+    })
+    .select()
+    .single();
+
+  return checkIn;
+}
+
+export async function getEmergencyInfo(circleId: string): Promise<EmergencyInfo | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data } = await supabase
+    .from("emergency_info")
+    .select("*")
+    .eq("circle_id", circleId)
+    .single();
+
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    circleId: data.circle_id,
+    bloodType: data.blood_type,
+    allergies: data.allergies || [],
+    doctorName: data.doctor_name,
+    doctorPhone: data.doctor_phone,
+    insuranceInfo: data.insurance_info,
+    emergencyContacts: data.emergency_contacts || [],
+    additionalNotes: data.additional_notes,
+  };
+}
+
+export async function signOut() {
+  const supabase = getSupabase();
+  if (!supabase) return;
+  await supabase.auth.signOut();
+}
