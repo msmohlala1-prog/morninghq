@@ -7,6 +7,7 @@ export interface CareCircle {
   members: CircleMember[];
   createdBy: string;
   currentUserId: string;
+  timeZone: string | null;
   createdAt: string;
 }
 
@@ -25,6 +26,7 @@ export interface Medication {
   dosage: string;
   frequency: string;
   times: string[];
+  weekday?: number | null;
   notes?: string;
 }
 
@@ -34,6 +36,8 @@ export interface MedicationLog {
   status: "taken" | "missed" | "skipped";
   loggedBy: string;
   loggedAt: string;
+  logDate: string;
+  doseTime: string | null;
   notes?: string;
 }
 

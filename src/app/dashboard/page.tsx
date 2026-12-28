@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
-  Sun, Pill, Heart, Shield, Activity, Plus, Check, X,
-  Clock, AlertTriangle, Phone, Droplets, Stethoscope,
+  Sun, Pill, Heart, Shield, Activity, Plus, X,
+  AlertTriangle, Phone, Droplets, Stethoscope,
   MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut, Users
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FamilyTab } from "./family-tab";
+import { MedicationsTab } from "./medications-tab";
+import { dayIn, deviceTimeZone, formatDay, minutesIn } from "@/lib/dates";
+import { dosesFor } from "@/lib/doses";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
 
 type Tab = "medications" | "checkins" | "emergency" | "feed" | "family";
@@ -22,6 +25,9 @@ export default function Dashboard() {
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [emergencyInfo, setEmergencyInfo] = useState<EmergencyInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Set each time data loads; nothing that uses it is shown before then.
+  const [now, setNow] = useState(new Date(0));
   const router = useRouter();
 
   const loadData = useCallback(async () => {
@@ -32,26 +38,48 @@ export default function Dashboard() {
         router.push("/onboarding");
         return;
       }
-      setCircle(circleData);
 
+      const today = dayIn(circleData.timeZone ?? deviceTimeZone(), new Date());
       const [meds, logs, cis, emer] = await Promise.all([
         getMedications(circleData.id),
-        getMedicationLogs(circleData.id),
+        getMedicationLogs(circleData.id, today),
         getCheckIns(circleData.id),
         getEmergencyInfo(circleData.id),
       ]);
+      setCircle(circleData);
       setMedications(meds);
       setMedicationLogs(logs);
       setCheckIns(cis);
       setEmergencyInfo(emer);
+      setNow(new Date());
+      setLoadFailed(false);
     } catch (err) {
       console.error("Failed to load dashboard data:", err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
   }, [router]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  // Keep the day, late doses and relatives' entries current while the page stays open.
+  const lastLoad = useRef(0);
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastLoad.current < 5_000) return;
+      lastLoad.current = Date.now();
+      loadData();
+    };
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [loadData]);
 
   const handleSignOut = async () => {
     const { signOut } = await import("@/lib/queries");
@@ -70,11 +98,27 @@ export default function Dashboard() {
     );
   }
 
-  if (!circle) return null;
+  if (!circle) {
+    if (!loadFailed) return null;
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <h1 className="text-lg font-semibold mb-1">We couldn&apos;t load your care circle</h1>
+          <p className="text-muted text-sm mb-4">Your information is safe. Check your connection and try again.</p>
+          <button onClick={loadData} className="bg-primary text-white px-5 py-2.5 rounded-full text-sm font-medium cursor-pointer">Try again</button>
+        </div>
+      </div>
+    );
+  }
 
-  const takenCount = medicationLogs.filter((l) => l.status === "taken").length;
+  const timeZone = circle.timeZone ?? deviceTimeZone();
+  const today = dayIn(timeZone, now);
+  const minutesNow = minutesIn(timeZone, now);
   const totalMeds = medications.length;
-  const pendingCount = totalMeds - takenCount;
+  const doses = medications.flatMap((m) => dosesFor(m, medicationLogs, today, minutesNow).scheduled);
+  const takenCount = doses.filter((d) => d.state === "taken").length;
+  const lateCount = doses.filter((d) => d.state === "late").length;
+  const openCount = doses.filter((d) => !d.log).length;
   const latestCheckIn = checkIns[0];
 
   const tabs = [
@@ -118,6 +162,13 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
+        {loadFailed && (
+          <div role="alert" className="mb-4 bg-accent-red-light text-accent-red rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3">
+            <span>We can&apos;t reach MorningHQ, so this may be out of date. Check with your family before giving a dose.</span>
+            <button onClick={loadData} className="font-semibold shrink-0 cursor-pointer">Try again</button>
+          </div>
+        )}
+
         <div className="mb-6">
           <h1 className="text-2xl font-bold mb-1">{circle.name}</h1>
           <p className="text-muted text-sm">
@@ -128,16 +179,16 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-3 gap-3 mb-6">
           <StatusCard
-            label="Today's Meds"
-            value={totalMeds > 0 ? `${takenCount}/${totalMeds}` : "None"}
-            sub={pendingCount > 0 ? `${pendingCount} pending` : "All done"}
+            label="Today's Doses"
+            value={doses.length > 0 ? `${takenCount}/${doses.length}` : "None"}
+            sub={doses.length === 0 ? "None scheduled" : lateCount > 0 ? `${lateCount} not confirmed` : openCount > 0 ? `${openCount} pending` : "All recorded"}
             color="text-primary"
             bgColor="bg-primary-light"
           />
           <StatusCard
             label="Last Check-in"
             value={latestCheckIn ? capitalize(latestCheckIn.mood) : "None"}
-            sub={latestCheckIn ? formatDate(latestCheckIn.createdAt) : "No check-ins yet"}
+            sub={latestCheckIn ? formatDay(latestCheckIn.createdAt, timeZone, now) : "No check-ins yet"}
             color="text-accent-green"
             bgColor="bg-accent-green-light"
           />
@@ -179,12 +230,16 @@ export default function Dashboard() {
             circleId={circle.id}
             medications={medications}
             logs={medicationLogs}
-            onLogsChange={setMedicationLogs}
+            day={today}
+            minutesNow={minutesNow}
+            timeZone={timeZone}
+            onChanged={loadData}
           />
         )}
         {activeTab === "checkins" && (
           <CheckInsTab
             circle={circle}
+            timeZone={timeZone}
             checkIns={checkIns}
             showForm={showCheckInForm}
             setShowForm={setShowCheckInForm}
@@ -195,11 +250,13 @@ export default function Dashboard() {
           <EmergencyTab info={emergencyInfo} medications={medications} circleId={circle.id} onInfoChange={setEmergencyInfo} />
         )}
         {activeTab === "feed" && (
-          <FeedTab checkIns={checkIns} medicationLogs={medicationLogs} circle={circle} />
+          <FeedTab checkIns={checkIns} medicationLogs={medicationLogs} medications={medications} circle={circle} timeZone={timeZone} />
         )}
         {activeTab === "family" && (
           <FamilyTab
             circle={circle}
+            timeZone={timeZone}
+            onTimeZone={(tz) => { setCircle({ ...circle, timeZone: tz }); loadData(); }}
             onRemoved={(id) => setCircle({ ...circle, members: circle.members.filter((m) => m.id !== id) })}
           />
         )}
@@ -220,121 +277,8 @@ function StatusCard({ label, value, sub, color, bgColor }: {
   );
 }
 
-function MedicationsTab({ circleId, medications, logs, onLogsChange }: {
-  circleId: string; medications: Medication[]; logs: MedicationLog[];
-  onLogsChange: (logs: MedicationLog[]) => void;
-}) {
-  const getLatestLog = (medId: string) => logs.find((l) => l.medicationId === medId);
-
-  const toggleStatus = async (medId: string) => {
-    const existing = getLatestLog(medId);
-    if (existing && existing.status === "taken") {
-      onLogsChange(logs.filter((l) => l.id !== existing.id));
-    } else {
-      try {
-        const { logMedication } = await import("@/lib/queries");
-        const result = await logMedication(medId, circleId, "taken");
-        if (result) {
-          onLogsChange([
-            { id: result.id, medicationId: medId, status: "taken", loggedBy: "You", loggedAt: new Date().toISOString() },
-            ...logs,
-          ]);
-        }
-      } catch {
-        onLogsChange([
-          { id: Date.now().toString(), medicationId: medId, status: "taken", loggedBy: "You", loggedAt: new Date().toISOString() },
-          ...logs,
-        ]);
-      }
-    }
-  };
-
-  if (medications.length === 0) {
-    return (
-      <div className="text-center py-12">
-        <Pill className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
-        <h3 className="font-semibold mb-1">No medications yet</h3>
-        <p className="text-sm text-muted">Medications added during onboarding will appear here.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold">Today&apos;s Schedule</h2>
-      </div>
-
-      {medications.map((med) => {
-        const log = getLatestLog(med.id);
-        const isTaken = log?.status === "taken";
-        const isMissed = log?.status === "missed";
-
-        return (
-          <div
-            key={med.id}
-            className={`bg-card rounded-xl border p-4 flex items-center gap-4 transition-all ${
-              isTaken ? "border-accent-green/30 bg-accent-green-light/30" :
-              isMissed ? "border-accent-red/30 bg-accent-red-light/30" :
-              "border-card-border"
-            }`}
-          >
-            <button
-              onClick={() => toggleStatus(med.id)}
-              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                isTaken ? "bg-accent-green text-white" :
-                isMissed ? "bg-accent-red text-white" :
-                "border-2 border-card-border hover:border-primary"
-              }`}
-            >
-              {isTaken && <Check className="w-5 h-5" />}
-              {isMissed && <X className="w-5 h-5" />}
-            </button>
-
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className={`font-semibold ${isTaken ? "line-through text-muted" : ""}`}>
-                  {med.name}
-                </h3>
-                <span className="text-xs text-muted bg-muted-light px-2 py-0.5 rounded-full">
-                  {med.dosage}
-                </span>
-              </div>
-              <p className="text-sm text-muted mt-0.5">
-                {med.times.map((t) => formatTime(t)).join(" & ")} &middot; {med.frequency}
-              </p>
-              {med.notes && <p className="text-xs text-muted mt-1 italic">{med.notes}</p>}
-            </div>
-
-            <div className="text-right shrink-0">
-              {isTaken && (
-                <div className="text-xs text-accent-green">
-                  <Check className="w-3 h-3 inline mr-1" />
-                  {log?.loggedBy} &middot; {formatLogTime(log?.loggedAt)}
-                </div>
-              )}
-              {isMissed && (
-                <div className="text-xs text-accent-red">
-                  <AlertTriangle className="w-3 h-3 inline mr-1" />
-                  Missed
-                </div>
-              )}
-              {!isTaken && !isMissed && (
-                <div className="text-xs text-muted">
-                  <Clock className="w-3 h-3 inline mr-1" />
-                  Pending
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: {
-  circle: CareCircle; checkIns: CheckIn[]; showForm: boolean;
+function CheckInsTab({ circle, timeZone, checkIns, showForm, setShowForm, onNewCheckIn }: {
+  circle: CareCircle; timeZone: string; checkIns: CheckIn[]; showForm: boolean;
   setShowForm: (v: boolean) => void; onNewCheckIn: (ci: CheckIn) => void;
 }) {
   const [mood, setMood] = useState<string>("");
@@ -342,6 +286,7 @@ function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: 
   const [pain, setPain] = useState<string>("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const moodOptions = [
     { value: "good", label: "Good", emoji: "\u{1F60A}" },
@@ -365,24 +310,25 @@ function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: 
   const handleSave = async () => {
     if (!mood || !energy || !pain) return;
     setSaving(true);
+    setError("");
     try {
       const { createCheckIn } = await import("@/lib/queries");
       const result = await createCheckIn(circle.id, { mood, energy, pain, notes: notes || undefined });
-      if (result) {
-        onNewCheckIn({
-          id: result.id,
-          mood: mood as CheckIn["mood"],
-          energy: energy as CheckIn["energy"],
-          pain: pain as CheckIn["pain"],
-          notes: notes || undefined,
-          createdBy: "You",
-          createdAt: new Date().toISOString(),
-        } as CheckIn);
-      }
+      onNewCheckIn({
+        id: result.id,
+        circleId: circle.id,
+        mood: mood as CheckIn["mood"],
+        energy: energy as CheckIn["energy"],
+        pain: pain as CheckIn["pain"],
+        notes: notes || undefined,
+        createdBy: "You",
+        createdAt: result.created_at,
+      });
       setShowForm(false);
       setMood(""); setEnergy(""); setPain(""); setNotes("");
     } catch (err) {
       console.error("Check-in error:", err);
+      setError("Your check-in isn't saved yet. Everything you entered is still here, so check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -422,7 +368,7 @@ function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: 
                       </div>
                       <span className="text-sm font-medium">{ci.createdBy}</span>
                     </div>
-                    <span className="text-xs text-muted">{formatDate(ci.createdAt)}</span>
+                    <span className="text-xs text-muted">{formatDay(ci.createdAt, timeZone)}</span>
                   </div>
                   <div className="flex gap-3 mb-2">
                     <Tag label={`Mood: ${ci.mood}`} variant={ci.mood === "good" ? "green" : ci.mood === "okay" ? "amber" : "red"} />
@@ -510,6 +456,8 @@ function CheckInsTab({ circle, checkIns, showForm, setShowForm, onNewCheckIn }: 
                 className="w-full border border-card-border rounded-xl p-3 text-sm resize-none h-24 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-background"
               />
             </div>
+
+            {error && <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2">{error}</p>}
 
             <div className="flex gap-3">
               <button
@@ -643,6 +591,7 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
     existing?.emergencyContacts.length ? existing.emergencyContacts : [{ name: "", phone: "", relationship: "" }]
   );
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -661,6 +610,7 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
 
   const handleSave = async () => {
     setSaving(true);
+    setError("");
     try {
       const { saveEmergencyInfo } = await import("@/lib/queries");
       const result = await saveEmergencyInfo(circleId, {
@@ -672,9 +622,10 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
         emergencyContacts: contacts.filter((c) => c.name && c.phone),
         additionalNotes: additionalNotes || undefined,
       });
-      if (result) onSave(result);
+      onSave(result);
     } catch (err) {
       console.error("Failed to save emergency info:", err);
+      setError("The emergency card isn't saved yet. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -813,6 +764,8 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
           />
         </div>
 
+        {error && <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2">{error}</p>}
+
         <div className="flex gap-3">
           {onCancel && (
             <button
@@ -835,8 +788,8 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
   );
 }
 
-function FeedTab({ checkIns, medicationLogs, circle }: {
-  checkIns: CheckIn[]; medicationLogs: MedicationLog[]; circle: CareCircle;
+function FeedTab({ checkIns, medicationLogs, medications, circle, timeZone }: {
+  checkIns: CheckIn[]; medicationLogs: MedicationLog[]; medications: Medication[]; circle: CareCircle; timeZone: string;
 }) {
   const feedItems = [
     ...checkIns.map((ci) => ({
@@ -849,7 +802,7 @@ function FeedTab({ checkIns, medicationLogs, circle }: {
     ...medicationLogs.map((ml) => ({
       id: `ml-${ml.id}`,
       by: ml.loggedBy,
-      message: `marked medication as ${ml.status}`,
+      message: `marked ${medications.find((m) => m.id === ml.medicationId)?.name ?? "a stopped medicine"} as ${ml.status}`,
       timestamp: ml.loggedAt,
       avatarColor: circle.members.find((m) => m.name === ml.loggedBy)?.avatarColor || "#7C3AED",
     })),
@@ -882,7 +835,7 @@ function FeedTab({ checkIns, medicationLogs, circle }: {
                 <span className="font-medium">{item.by}</span>{" "}
                 <span className="text-muted">{item.message}</span>
               </p>
-              <p className="text-xs text-muted mt-0.5">{formatDate(item.timestamp)}</p>
+              <p className="text-xs text-muted mt-0.5">{formatDay(item.timestamp, timeZone)}</p>
             </div>
           </div>
         ))}
@@ -920,26 +873,4 @@ function Tag({ label, variant }: { label: string; variant: "green" | "amber" | "
 
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function formatTime(time: string) {
-  const [h, m] = time.split(":");
-  const hour = parseInt(h);
-  return `${hour > 12 ? hour - 12 : hour}:${m} ${hour >= 12 ? "PM" : "AM"}`;
-}
-
-function formatLogTime(dateStr?: string) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  return `${d.getHours() > 12 ? d.getHours() - 12 : d.getHours()}:${d.getMinutes().toString().padStart(2, "0")} ${d.getHours() >= 12 ? "PM" : "AM"}`;
-}
-
-function formatDate(dateStr: string) {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const diff = now.getTime() - d.getTime();
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }

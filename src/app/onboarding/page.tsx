@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { Sun, ChevronRight, Plus, X, Heart, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { EMPTY_MEDICATION, MedicationFields, medicationProblem } from "../medication-fields";
+import { TimeZoneSelect, useDeviceTimeZone } from "../time-zone-select";
+import type { MedicationInput } from "@/lib/queries";
 
 const COMMON_CONDITIONS = [
   "Type 2 Diabetes", "High Blood Pressure", "Arthritis", "Heart Disease",
@@ -16,7 +19,11 @@ export default function OnboardingPage() {
   const [recipientAge, setRecipientAge] = useState("");
   const [conditions, setConditions] = useState<string[]>([]);
   const [customCondition, setCustomCondition] = useState("");
-  const [meds, setMeds] = useState([{ name: "", dosage: "", time: "08:00", frequency: "Once daily" }]);
+  const [meds, setMeds] = useState<MedicationInput[]>([EMPTY_MEDICATION]);
+  const [chosenTimeZone, setTimeZone] = useState<string | null>(null);
+  const deviceZone = useDeviceTimeZone();
+  const timeZone = chosenTimeZone ?? deviceZone;
+  const [error, setError] = useState("");
   const [circleId, setCircleId] = useState<string | null>(null);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -33,13 +40,7 @@ export default function OnboardingPage() {
   };
 
   const addMed = () => {
-    setMeds([...meds, { name: "", dosage: "", time: "08:00", frequency: "Once daily" }]);
-  };
-
-  const updateMed = (index: number, field: string, value: string) => {
-    const updated = [...meds];
-    updated[index] = { ...updated[index], [field]: value };
-    setMeds(updated);
+    setMeds([...meds, EMPTY_MEDICATION]);
   };
 
   const removeMed = (index: number) => {
@@ -48,81 +49,73 @@ export default function OnboardingPage() {
 
   const handleStep1Next = async () => {
     setSaving(true);
+    setError("");
     try {
       const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) throw new Error("Not signed in");
 
-      const { data: circle, error: circleError } = await supabase
-        .from("care_circles")
-        .insert({
-          name: `${recipientName}'s Care Circle`,
-          recipient_name: recipientName,
-          recipient_age: recipientAge ? parseInt(recipientAge) : null,
-          conditions,
-          created_by: user.id,
-        })
-        .select()
-        .single();
+      const details = {
+        name: `${recipientName}'s Care Circle`,
+        recipient_name: recipientName,
+        recipient_age: recipientAge ? parseInt(recipientAge) : null,
+        conditions,
+        time_zone: timeZone,
+      };
 
-      if (circleError) {
-        console.error("Circle insert error:", circleError);
-        throw circleError;
+      // Coming back to this step edits the same circle instead of adding another.
+      let id = circleId;
+      if (id) {
+        const { error: updateError } = await supabase.from("care_circles").update(details).eq("id", id).select("id").single();
+        if (updateError) throw updateError;
+      } else {
+        const { data: circle, error: circleError } = await supabase
+          .from("care_circles")
+          .insert({ ...details, created_by: user.id })
+          .select("id")
+          .single();
+        if (circleError) throw circleError;
+        id = circle.id as string;
+
+        const { error: memberError } = await supabase
+          .from("circle_members")
+          .insert({ circle_id: id, user_id: user.id, role: "admin" });
+        if (memberError) throw memberError;
+        setCircleId(id);
       }
-      if (!circle) throw new Error("Failed to create circle");
-
-      await supabase.from("circle_members").insert({
-        circle_id: circle.id,
-        user_id: user.id,
-        role: "admin",
-      });
-
-      setCircleId(circle.id);
       setStep(2);
     } catch (err) {
       console.error("Onboarding error:", err);
+      setError("We couldn't save this. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleStep2Next = async () => {
-    if (!circleId) { setStep(3); return; }
+  const handleStep2Next = async (skip: boolean) => {
+    if (!circleId) return;
+    const entered = skip ? [] : meds.filter((m) => m.name.trim());
+    const problem = entered.map(medicationProblem).find(Boolean);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+
     setSaving(true);
+    setError("");
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const validMeds = meds.filter((m) => m.name.trim());
-      if (validMeds.length > 0) {
-        await supabase.from("medications").insert(
-          validMeds.map((m) => ({
-            circle_id: circleId,
-            name: m.name,
-            dosage: m.dosage || "as directed",
-            frequency: m.frequency,
-            times: [m.time],
-            created_by: user.id,
-          }))
-        );
+      const { addMedications, createInviteLink } = await import("@/lib/queries");
+      if (entered.length > 0) {
+        await addMedications(circleId, entered);
+        setMeds([EMPTY_MEDICATION]);
       }
-
-      const { data: invite } = await supabase
-        .from("invites")
-        .insert({ circle_id: circleId, invited_by: user.id })
-        .select()
-        .single();
-
-      if (invite) {
-        setInviteLink(`${window.location.origin}/invite/${invite.token}`);
-      }
+      // A missing invite link is not worth stopping for: the Family tab can make one.
+      setInviteLink(await createInviteLink(circleId).catch(() => null));
       setStep(3);
     } catch (err) {
       console.error("Medication save error:", err);
-      setStep(3);
+      setError("Your medicines aren't saved yet. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -187,6 +180,11 @@ export default function OnboardingPage() {
               </div>
 
               <div>
+                <label htmlFor="time-zone" className="text-sm font-medium mb-1.5 block">Their time zone</label>
+                <TimeZoneSelect id="time-zone" value={timeZone} onChange={setTimeZone} />
+              </div>
+
+              <div>
                 <label className="text-sm font-medium mb-1.5 block">Conditions (select all that apply)</label>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {conditions.map((c) => (
@@ -240,6 +238,8 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            {error && <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mt-4">{error}</p>}
+
             <button
               onClick={handleStep1Next}
               disabled={!recipientName.trim() || saving}
@@ -271,51 +271,10 @@ export default function OnboardingPage() {
                       <X className="w-4 h-4" />
                     </button>
                   )}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-xs text-muted mb-1 block">Medication name</label>
-                      <input
-                        type="text"
-                        value={med.name}
-                        onChange={(e) => updateMed(i, "name", e.target.value)}
-                        placeholder="e.g. Metformin"
-                        className="w-full px-3 py-2.5 rounded-lg border border-card-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-background"
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-xs text-muted mb-1 block">Dosage</label>
-                      <input
-                        type="text"
-                        value={med.dosage}
-                        onChange={(e) => updateMed(i, "dosage", e.target.value)}
-                        placeholder="e.g. 500mg"
-                        className="w-full px-3 py-2.5 rounded-lg border border-card-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-background"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted mb-1 block">Time</label>
-                      <input
-                        type="time"
-                        value={med.time}
-                        onChange={(e) => updateMed(i, "time", e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-lg border border-card-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-background"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted mb-1 block">Frequency</label>
-                      <select
-                        value={med.frequency}
-                        onChange={(e) => updateMed(i, "frequency", e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-lg border border-card-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-background"
-                      >
-                        <option>Once daily</option>
-                        <option>Twice daily</option>
-                        <option>Three times daily</option>
-                        <option>As needed</option>
-                        <option>Weekly</option>
-                      </select>
-                    </div>
-                  </div>
+                  <MedicationFields
+                    value={med}
+                    onChange={(value) => setMeds(meds.map((m, j) => (j === i ? value : m)))}
+                  />
                 </div>
               ))}
 
@@ -328,6 +287,8 @@ export default function OnboardingPage() {
               </button>
             </div>
 
+            {error && <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mt-4">{error}</p>}
+
             <div className="flex gap-3 mt-8">
               <button
                 onClick={() => setStep(1)}
@@ -336,7 +297,7 @@ export default function OnboardingPage() {
                 Back
               </button>
               <button
-                onClick={handleStep2Next}
+                onClick={() => handleStep2Next(false)}
                 disabled={saving}
                 className="flex-1 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
@@ -345,7 +306,7 @@ export default function OnboardingPage() {
             </div>
 
             <button
-              onClick={handleStep2Next}
+              onClick={() => handleStep2Next(true)}
               disabled={saving}
               className="w-full text-sm text-muted mt-3 hover:text-foreground transition-colors cursor-pointer"
             >
