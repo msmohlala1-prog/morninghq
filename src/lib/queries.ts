@@ -379,7 +379,7 @@ export async function removeMember(circleId: string, userId: string) {
 
 // Change this whenever the terms, privacy policy or permission wording changes in a
 // way people should agree to again.
-export const CONSENT_VERSION = "2026-12-29";
+export const CONSENT_VERSION = "2026-12-29-backups";
 
 export type ConsentKind = "terms" | "recipient_permission";
 
