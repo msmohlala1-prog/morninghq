@@ -4,14 +4,16 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Sun, Pill, Heart, Shield, Activity, Plus, X,
   AlertTriangle, Phone, Droplets, Stethoscope,
-  MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut, Users
+  MessageCircle, TrendingDown, TrendingUp, Minus, Loader2, LogOut, Settings, Users
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ConsentGate } from "./consent-gate";
 import { FamilyTab } from "./family-tab";
 import { MedicationsTab } from "./medications-tab";
 import { dayIn, deviceTimeZone, formatDay, minutesIn } from "@/lib/dates";
 import { dosesFor } from "@/lib/doses";
+import type { ConsentKind } from "@/lib/queries";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
 
 type Tab = "medications" | "checkins" | "emergency" | "feed" | "family";
@@ -24,6 +26,7 @@ export default function Dashboard() {
   const [medicationLogs, setMedicationLogs] = useState<MedicationLog[]>([]);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [emergencyInfo, setEmergencyInfo] = useState<EmergencyInfo | null>(null);
+  const [missingConsents, setMissingConsents] = useState<ConsentKind[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   // Set each time data loads; nothing that uses it is shown before then.
@@ -32,10 +35,18 @@ export default function Dashboard() {
 
   const loadData = useCallback(async () => {
     try {
-      const { getUserCircle, getMedications, getMedicationLogs, getCheckIns, getEmergencyInfo } = await import("@/lib/queries");
+      const { getUserCircle, getMedications, getMedicationLogs, getCheckIns, getEmergencyInfo, getMissingConsents } = await import("@/lib/queries");
       const circleData = await getUserCircle();
       if (!circleData) {
         router.push("/onboarding");
+        return;
+      }
+
+      const missing = await getMissingConsents(circleData);
+      setMissingConsents(missing);
+      if (missing.length > 0) {
+        setCircle(circleData);
+        setLoadFailed(false);
         return;
       }
 
@@ -111,6 +122,17 @@ export default function Dashboard() {
     );
   }
 
+  if (missingConsents.length > 0) {
+    return (
+      <ConsentGate
+        circle={circle}
+        missing={missingConsents}
+        onAgreed={() => { setLoading(true); loadData(); }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   const timeZone = circle.timeZone ?? deviceTimeZone();
   const today = dayIn(timeZone, now);
   const minutesNow = minutesIn(timeZone, now);
@@ -150,6 +172,14 @@ export default function Dashboard() {
                 </div>
               ))}
             </div>
+            <Link
+              href="/account"
+              className="w-8 h-8 rounded-full border border-card-border flex items-center justify-center hover:bg-muted-light transition-colors"
+              title="Account and data"
+              aria-label="Account and data"
+            >
+              <Settings className="w-4 h-4 text-muted" />
+            </Link>
             <button
               onClick={handleSignOut}
               className="w-8 h-8 rounded-full border border-card-border flex items-center justify-center hover:bg-muted-light transition-colors cursor-pointer"
@@ -225,6 +255,11 @@ export default function Dashboard() {
           ))}
         </div>
 
+        {activeTab === "medications" && (
+          <p className="text-xs text-muted mb-4">
+            MorningHQ is a shared record. It doesn&apos;t send reminders or give medical advice. Follow the label, and ask a doctor or pharmacist about any dose.
+          </p>
+        )}
         {activeTab === "medications" && (
           <MedicationsTab
             circleId={circle.id}
@@ -505,7 +540,7 @@ function EmergencyTab({ info, medications, circleId, onInfoChange }: {
         <div className="flex-1">
           <p className="text-sm font-medium text-accent-red">Emergency Info Card</p>
           <p className="text-xs text-accent-red/70 mt-0.5">
-            Show this to paramedics or ER staff.
+            In an emergency, call 911 first. Then show this to paramedics or ER staff. Your family entered it, so keep it up to date.
           </p>
         </div>
         <button
@@ -637,7 +672,7 @@ function EmergencyForm({ circleId, existing, onSave, onCancel }: {
         {existing ? "Edit Emergency Info" : "Set Up Emergency Info"}
       </h2>
       <p className="text-sm text-muted mb-6">
-        This card can be shown to paramedics or ER staff in an emergency.
+        You can show this card to paramedics or ER staff. In an emergency, call 911 first.
       </p>
 
       <div className="space-y-5">

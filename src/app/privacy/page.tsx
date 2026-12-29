@@ -1,3 +1,5 @@
+import { ContactDetails } from "../contact-details";
+
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-background">
@@ -29,7 +31,9 @@ export default function PrivacyPolicy() {
               <li>
                 <strong>Health-Related Information:</strong> Medication details, daily check-in data (mood, energy,
                 pain levels), and emergency medical information (blood type, allergies, doctor information)
-                that you voluntarily enter.
+                that you voluntarily enter. We ask you to confirm that the care recipient agrees, or that
+                you have legal authority to agree for them, before a care circle is created, and we keep
+                a record of that confirmation. You can withdraw it by deleting the care circle.
               </li>
               <li>
                 <strong>Usage Data:</strong> Information about how you interact with our service, including
@@ -44,7 +48,7 @@ export default function PrivacyPolicy() {
             <ul className="list-disc pl-6 space-y-2">
               <li>Provide, maintain, and improve our service</li>
               <li>Display your care circle&apos;s information to authorized members</li>
-              <li>Send you service-related notifications</li>
+              <li>Send you emails about your account, such as password resets</li>
               <li>Respond to your requests and support inquiries</li>
               <li>Protect against fraud and unauthorized access</li>
             </ul>
@@ -63,7 +67,7 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 <strong>Service Providers:</strong> We use Supabase for data storage and authentication,
-                and Vercel for hosting. These providers process data on our behalf under strict agreements.
+                and Vercel for hosting. These providers process data on our behalf. If you choose to sign in with Google, Google shares your name and email address with us.
               </li>
               <li>
                 <strong>Legal Requirements:</strong> We may disclose information if required by law or to
@@ -87,9 +91,12 @@ export default function PrivacyPolicy() {
             <h2 className="text-lg font-semibold text-foreground mb-3">6. Data Retention</h2>
             <p>
               We retain your personal information for as long as your account is active or as needed to
-              provide our services. You may request deletion of your account and associated data at any
-              time by contacting us. We will delete your data within 30 days of a verified request,
-              unless we are required by law to retain it.
+              provide our services. You can delete a care circle you created, or your whole account, at any
+              time from the Account page in the app. This removes the information from our database straight
+              away and can&apos;t be undone. Entries you made in another family&apos;s care circle stay with
+              that family, without your name. Our service providers may keep technical logs for a limited
+              time. If you can&apos;t sign in, contact us and we will delete your data within 30 days of a
+              verified request, unless we are required by law to retain it.
             </p>
           </section>
 
@@ -101,7 +108,7 @@ export default function PrivacyPolicy() {
               <li>Correct inaccurate or incomplete information</li>
               <li>Request deletion of your personal information</li>
               <li>Object to or restrict certain processing of your data</li>
-              <li>Export your data in a portable format</li>
+              <li>Export your data in a portable format, which you can do from the Account page</li>
             </ul>
             <p className="mt-3">
               California residents have additional rights under the CCPA, including the right to know
@@ -132,9 +139,9 @@ export default function PrivacyPolicy() {
             <h2 className="text-lg font-semibold text-foreground mb-3">10. Contact Us</h2>
             <p>
               If you have questions about this Privacy Policy or wish to exercise your data rights,
-              please contact us at:
+              please contact us.
             </p>
-            <p className="mt-2 font-medium">support@morninghq.com</p>
+            <ContactDetails />
           </section>
         </div>
       </div>

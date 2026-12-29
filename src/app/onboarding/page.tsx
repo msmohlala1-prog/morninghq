@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Sun, ChevronRight, Plus, X, Heart, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { EMPTY_MEDICATION, MedicationFields, medicationProblem } from "../medication-fields";
+import { PermissionCheckbox, TermsCheckbox } from "../consent-fields";
 import { TimeZoneSelect, useDeviceTimeZone } from "../time-zone-select";
 import type { MedicationInput } from "@/lib/queries";
 
@@ -26,6 +27,8 @@ export default function OnboardingPage() {
   const [error, setError] = useState("");
   const [circleId, setCircleId] = useState<string | null>(null);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [terms, setTerms] = useState(false);
+  const [permission, setPermission] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
 
@@ -51,38 +54,22 @@ export default function OnboardingPage() {
     setSaving(true);
     setError("");
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not signed in");
-
-      const details = {
-        name: `${recipientName}'s Care Circle`,
-        recipient_name: recipientName,
-        recipient_age: recipientAge ? parseInt(recipientAge) : null,
-        conditions,
-        time_zone: timeZone,
-      };
+      const name = `${recipientName}'s Care Circle`;
+      const age = recipientAge ? parseInt(recipientAge) : null;
 
       // Coming back to this step edits the same circle instead of adding another.
-      let id = circleId;
-      if (id) {
-        const { error: updateError } = await supabase.from("care_circles").update(details).eq("id", id).select("id").single();
-        if (updateError) throw updateError;
-      } else {
-        const { data: circle, error: circleError } = await supabase
+      if (circleId) {
+        const { createClient } = await import("@/lib/supabase/client");
+        const { error: updateError } = await createClient()
           .from("care_circles")
-          .insert({ ...details, created_by: user.id })
+          .update({ name, recipient_name: recipientName, recipient_age: age, conditions, time_zone: timeZone })
+          .eq("id", circleId)
           .select("id")
           .single();
-        if (circleError) throw circleError;
-        id = circle.id as string;
-
-        const { error: memberError } = await supabase
-          .from("circle_members")
-          .insert({ circle_id: id, user_id: user.id, role: "admin" });
-        if (memberError) throw memberError;
-        setCircleId(id);
+        if (updateError) throw updateError;
+      } else {
+        const { createCircle } = await import("@/lib/queries");
+        setCircleId(await createCircle({ name, recipientName, recipientAge: age, conditions, timeZone }));
       }
       setStep(2);
     } catch (err) {
@@ -238,11 +225,16 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            <div className="bg-card rounded-xl border border-card-border p-4 mt-6 space-y-4">
+              <PermissionCheckbox name={recipientName} checked={permission} onChange={setPermission} />
+              <TermsCheckbox checked={terms} onChange={setTerms} />
+            </div>
+
             {error && <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mt-4">{error}</p>}
 
             <button
               onClick={handleStep1Next}
-              disabled={!recipientName.trim() || saving}
+              disabled={!recipientName.trim() || !terms || !permission || saving}
               className="w-full mt-8 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition-colors disabled:opacity-30 flex items-center justify-center gap-2 cursor-pointer"
             >
               {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : <>Next: Add Medications <ChevronRight className="w-4 h-4" /></>}

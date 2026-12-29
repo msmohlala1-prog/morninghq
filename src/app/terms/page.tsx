@@ -1,3 +1,5 @@
+import { ContactDetails } from "../contact-details";
+
 export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-background">
@@ -54,7 +56,9 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">5. Care Circles</h2>
             <p>
-              When you create a care circle, you may invite other users to join. By inviting someone,
+              When you create a care circle, you confirm that the care recipient agrees to their health
+              information being stored and shared here, or that you have legal authority to agree for
+              them. You may invite other users to join. By inviting someone,
               you grant them access to view and contribute to the care circle&apos;s shared information,
               including medications, check-ins, and emergency information. You can remove members from
               your care circle at any time. You are responsible for ensuring that all members of your
@@ -78,10 +82,8 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">7. Subscription and Payment</h2>
             <p>
-              MorningHQ offers both free and premium subscription plans. Premium features and pricing
-              are described on our website. Subscriptions renew automatically unless canceled before
-              the renewal date. You may cancel your subscription at any time. Refunds are handled on
-              a case-by-case basis.
+              MorningHQ is currently free, and there are no paid plans. If we introduce paid plans, we
+              will describe them on our website first, and you will only be charged if you choose one.
             </p>
           </section>
 
@@ -111,7 +113,7 @@ export default function TermsOfService() {
             <h2 className="text-lg font-semibold text-foreground mb-3">10. Termination</h2>
             <p>
               We may suspend or terminate your access to the Service at any time for violation of these
-              Terms or for any other reason at our discretion. You may delete your account at any time.
+              Terms or for any other reason at our discretion. You may delete your account at any time from the Account page in the app.
               Upon termination, your right to use the Service ceases immediately, though provisions that
               by their nature should survive (such as limitation of liability) will continue to apply.
             </p>
@@ -137,9 +139,9 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">13. Contact Us</h2>
             <p>
-              If you have questions about these Terms of Service, please contact us at:
+              If you have questions about these Terms of Service, please contact us.
             </p>
-            <p className="mt-2 font-medium">support@morninghq.com</p>
+            <ContactDetails />
           </section>
         </div>
       </div>

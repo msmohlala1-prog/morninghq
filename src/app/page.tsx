@@ -34,20 +34,20 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
-              href="/dashboard"
+              href="/signup"
               className="bg-primary text-white px-8 py-3.5 rounded-full text-base font-semibold hover:bg-primary-dark transition-colors inline-flex items-center justify-center gap-2"
             >
-              Try the Demo
+              Create your care circle
               <ChevronRight className="w-4 h-4" />
             </Link>
-            <button className="border border-card-border px-8 py-3.5 rounded-full text-base font-medium hover:bg-muted-light transition-colors cursor-pointer">
+            <a href="#features" className="border border-card-border px-8 py-3.5 rounded-full text-base font-medium hover:bg-muted-light transition-colors text-center">
               Learn More
-            </button>
+            </a>
           </div>
         </div>
       </section>
 
-      <section className="bg-card border-y border-card-border">
+      <section id="features" className="bg-card border-y border-card-border">
         <div className="max-w-6xl mx-auto px-6 py-20">
           <h2 className="text-3xl font-bold mb-4 text-center">
             Everything your care team needs
@@ -60,19 +60,19 @@ export default function LandingPage() {
             <FeatureCard
               icon={<Clock className="w-6 h-6" />}
               title="Medication Tracking"
-              description="Set schedules, get reminders, and confirm when pills are taken. Everyone sees the status."
+              description="Set schedules and confirm when pills are taken. Everyone sees the status."
               color="bg-primary-light text-primary-dark"
             />
             <FeatureCard
               icon={<Heart className="w-6 h-6" />}
               title="Daily Check-ins"
-              description="Quick mood, energy, and pain updates. Spot trends before they become problems."
+              description="Quick mood, energy, and pain updates. See how the last few days have been."
               color="bg-accent-green-light text-accent-green"
             />
             <FeatureCard
               icon={<Shield className="w-6 h-6" />}
               title="Emergency Card"
-              description="Blood type, allergies, medications, doctor info — instantly shareable with paramedics."
+              description="Blood type, allergies, medications, and doctor info in one place, ready to show paramedics."
               color="bg-accent-red-light text-accent-red"
             />
             <FeatureCard
