@@ -11,8 +11,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">1. Introduction</h2>
             <p>
-              MorningHQ is a product of Creative Insights Media (Pty) Ltd (&quot;we,&quot; &quot;our,&quot; or
-              &quot;us&quot;), a company registered in South Africa, which operates the MorningHQ application and website.
+              MorningHQ (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) operates the MorningHQ application and website.
               This Privacy Policy explains how we collect, use, disclose, and protect your personal
               information when you use our service.
             </p>
