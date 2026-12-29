@@ -68,7 +68,7 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 <strong>Service Providers:</strong> We use Supabase for data storage and authentication,
-                Vercel for hosting, and GitHub to make and store encrypted daily backups. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
+                Vercel for hosting, GitHub to make and store encrypted daily backups, Resend to send account emails such as password resets, and ImprovMX to forward emails you send to our support address. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
               </li>
               <li>
                 <strong>Payments:</strong> If you subscribe, Paddle takes the payment as the seller of record.
