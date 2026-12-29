@@ -16,6 +16,11 @@ export default function TermsOfService() {
               By accessing or using MorningHQ (&quot;the Service&quot;), you agree to be bound by these
               Terms of Service. If you do not agree to these terms, do not use the Service.
             </p>
+            <p className="mt-3">
+              MorningHQ is a product of Creative Insights Media (Pty) Ltd, a company registered in South
+              Africa. These Terms are an agreement between you and that company, and &quot;we&quot; and
+              &quot;us&quot; mean that company.
+            </p>
           </section>
 
           <section>
