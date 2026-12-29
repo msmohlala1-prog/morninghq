@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { startGoogleSignIn } from "@/lib/google-sign-in";
 import { openPage } from "@/lib/open-page";
 import { pathAfterSignIn } from "@/lib/pending-invite";
 
@@ -39,15 +40,7 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
+      await startGoogleSignIn();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
@@ -153,7 +146,15 @@ export default function LoginPage() {
 }
 
 function LinkProblem() {
-  if (useSearchParams().get("error") !== "auth_failed") return null;
+  const problem = useSearchParams().get("error");
+  if (problem === "google_failed") {
+    return (
+      <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mb-4">
+        Google sign-in didn&apos;t finish. Please try again.
+      </p>
+    );
+  }
+  if (problem !== "auth_failed") return null;
   return (
     <p role="alert" className="text-sm text-accent-red bg-accent-red-light rounded-lg px-3 py-2 mb-4">
       That link has expired or was opened in a different browser. Sign in, or{" "}
