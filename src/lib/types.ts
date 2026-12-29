@@ -2,7 +2,7 @@ export interface CareCircle {
   id: string;
   name: string;
   recipientName: string;
-  recipientAge: number;
+  recipientAge: number | null;
   conditions: string[];
   members: CircleMember[];
   createdBy: string;

@@ -203,6 +203,25 @@ export async function undoDose(logId: string) {
   if (error) throw error;
 }
 
+export async function updateCircleDetails(
+  circleId: string,
+  details: { name: string; recipientName: string; recipientAge: number | null; conditions: string[] }
+) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from("care_circles")
+    .update({
+      name: details.name,
+      recipient_name: details.recipientName,
+      recipient_age: details.recipientAge,
+      conditions: details.conditions,
+    })
+    .eq("id", circleId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
 export async function setTimeZone(circleId: string, timeZone: string) {
   const supabase = getSupabase();
   const { error } = await supabase.from("care_circles").update({ time_zone: timeZone }).eq("id", circleId).select("id").single();
@@ -466,5 +485,6 @@ export async function signOut() {
   const supabase = getSupabase();
   // Someone else may use this device next. If this fails, still sign out.
   await import("./push").then((p) => p.turnOffReminders()).catch((err) => console.error("Reminders not turned off:", err));
-  await supabase.auth.signOut();
+  // Only this device: signing out on a phone shouldn't end the session on a computer.
+  await supabase.auth.signOut({ scope: "local" });
 }

@@ -4,22 +4,16 @@ import { useState } from "react";
 import { Sun, ChevronRight, Plus, X, Heart, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { EMPTY_MEDICATION, MedicationFields, medicationProblem } from "../medication-fields";
+import { ConditionsPicker } from "../conditions-picker";
 import { PermissionCheckbox, TermsCheckbox } from "../consent-fields";
 import { TimeZoneSelect, useDeviceTimeZone } from "../time-zone-select";
 import type { MedicationInput } from "@/lib/queries";
-
-const COMMON_CONDITIONS = [
-  "Type 2 Diabetes", "High Blood Pressure", "Arthritis", "Heart Disease",
-  "Dementia", "Alzheimer's", "COPD", "Osteoporosis", "Parkinson's",
-  "Kidney Disease", "Cancer", "Depression", "Anxiety", "Stroke Recovery",
-];
 
 export default function OnboardingPage() {
   const [step, setStep] = useState(1);
   const [recipientName, setRecipientName] = useState("");
   const [recipientAge, setRecipientAge] = useState("");
   const [conditions, setConditions] = useState<string[]>([]);
-  const [customCondition, setCustomCondition] = useState("");
   const [meds, setMeds] = useState<MedicationInput[]>([EMPTY_MEDICATION]);
   const [chosenTimeZone, setTimeZone] = useState<string | null>(null);
   const deviceZone = useDeviceTimeZone();
@@ -31,16 +25,6 @@ export default function OnboardingPage() {
   const [permission, setPermission] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
-
-  const addCondition = (condition: string) => {
-    if (!conditions.includes(condition)) {
-      setConditions([...conditions, condition]);
-    }
-  };
-
-  const removeCondition = (condition: string) => {
-    setConditions(conditions.filter((c) => c !== condition));
-  };
 
   const addMed = () => {
     setMeds([...meds, EMPTY_MEDICATION]);
@@ -173,55 +157,7 @@ export default function OnboardingPage() {
 
               <div>
                 <label className="text-sm font-medium mb-1.5 block">Conditions (select all that apply)</label>
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {conditions.map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => removeCondition(c)}
-                      className="bg-primary-light text-primary-dark px-3 py-1.5 rounded-full text-sm font-medium flex items-center gap-1 cursor-pointer"
-                    >
-                      {c}
-                      <X className="w-3 h-3" />
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {COMMON_CONDITIONS.filter((c) => !conditions.includes(c)).map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => addCondition(c)}
-                      className="border border-card-border px-3 py-1.5 rounded-full text-sm text-muted hover:border-primary hover:text-foreground transition-colors cursor-pointer"
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={customCondition}
-                    onChange={(e) => setCustomCondition(e.target.value)}
-                    placeholder="Add custom condition"
-                    className="flex-1 px-3 py-2 rounded-lg border border-card-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && customCondition.trim()) {
-                        addCondition(customCondition.trim());
-                        setCustomCondition("");
-                      }
-                    }}
-                  />
-                  <button
-                    onClick={() => {
-                      if (customCondition.trim()) {
-                        addCondition(customCondition.trim());
-                        setCustomCondition("");
-                      }
-                    }}
-                    className="px-3 py-2 rounded-lg bg-muted-light text-sm font-medium hover:bg-card-border transition-colors cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
+                <ConditionsPicker conditions={conditions} onChange={setConditions} />
               </div>
             </div>
 
