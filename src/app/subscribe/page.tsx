@@ -133,7 +133,7 @@ function CirclePlan({ circle, email, onChanged }: { circle: OwnCircle; email: st
 
 function describe(b: Billing) {
   switch (b.state) {
-    case "off": return "MorningHQ is free right now, so there is nothing to pay.";
+    case "off": return "Subscriptions aren't open yet, so there is nothing to pay and nothing in your circle is limited.";
     case "free": return "This circle is free.";
     case "not_started": return "Your free trial starts when you add the first medicine.";
     case "trial": return `Your free trial runs until ${planDate(b.trialEndsAt!)}.`;

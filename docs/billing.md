@@ -36,6 +36,5 @@ belongs in this repository: they go in that table, through Supabase's SQL editor
    commit;
    ```
 
-5. Take out "free while we're testing" from the home page, `/pricing`, `/refunds` and the Terms.
 
 To stop asking anyone to pay: `update private.billing_settings set enabled_at = null;`. Existing subscriptions keep renewing in Paddle until they're cancelled there.

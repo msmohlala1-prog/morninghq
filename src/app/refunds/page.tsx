@@ -11,7 +11,7 @@ export default function RefundPolicy() {
           <p className="text-muted">Last updated: December 29, 2026</p>
         </div>
         <p>
-          MorningHQ is free while we&apos;re testing. This policy applies to every payment once <Link href="/pricing" className="underline">paid plans</Link> start.
+          This policy applies to every payment for a <Link href="/pricing" className="underline">MorningHQ subscription</Link>.
         </p>
         <section>
           <h2 className="text-lg font-semibold text-foreground mb-2">{REFUND_DAYS}-day refunds</h2>

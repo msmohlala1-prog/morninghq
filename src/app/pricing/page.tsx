@@ -8,7 +8,7 @@ export default function PricingPage() {
         <Link href="/" className="text-sm text-muted hover:text-foreground">MorningHQ</Link>
         <h1 className="text-3xl font-bold mt-2 mb-2">Pricing</h1>
         <p className="text-muted mb-8">
-          MorningHQ is free while we&apos;re testing. This is what it will cost once paid plans start. We&apos;ll tell you in the app first, and you&apos;re only charged if you choose to subscribe.
+          Try everything free for {TRIAL_DAYS} days. We&apos;ll tell you in the app before your trial ends, and you&apos;re only charged if you choose to subscribe.
         </p>
         <section className="bg-card rounded-2xl border border-card-border p-6">
           <h2 className="font-semibold">One plan for the whole family</h2>

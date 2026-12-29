@@ -85,8 +85,7 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">7. Subscription and Payment</h2>
             <p className="mb-3">
-              MorningHQ is currently free. When paid plans start, we will tell you in the app first, and
-              you will only be charged if you choose to subscribe. These terms then apply:
+              MorningHQ starts with a free trial, and you will only be charged if you choose to subscribe.
             </p>
             <ul className="list-disc pl-6 space-y-2">
               <li>
