@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import type { ExportedData } from "./care-record";
+import type { Billing } from "./plan";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "./types";
 
 // Every function here throws when a read or save fails, so that screens can say so
@@ -77,6 +78,21 @@ export async function getUserCircle(): Promise<CareCircle | null> {
         avatarColor: profile.avatar_color as string,
       };
     }),
+  };
+}
+
+export async function getBilling(circleId: string): Promise<Billing> {
+  const { data, error } = await getSupabase().rpc("get_billing", { circle: circleId });
+  if (error) throw error;
+  return {
+    state: data.state,
+    isPayer: data.is_payer,
+    trialEndsAt: data.trial_ends_at,
+    remind: data.remind,
+    paidUntil: data.paid_until,
+    cancelsAt: data.cancels_at,
+    portalUrl: data.portal_url,
+    checkout: data.checkout,
   };
 }
 
@@ -379,7 +395,7 @@ export async function removeMember(circleId: string, userId: string) {
 
 // Change this whenever the terms, privacy policy or permission wording changes in a
 // way people should agree to again.
-export const CONSENT_VERSION = "2026-12-29-backups";
+export const CONSENT_VERSION = "2026-12-29-paid-plan";
 
 export type ConsentKind = "terms" | "recipient_permission";
 
@@ -466,6 +482,9 @@ export async function exportMyData(): Promise<{ userId: string; data: ExportedDa
   const data = { exported_at: new Date().toISOString(), ...Object.fromEntries(tables.map((t, i) => [t, contents[i]])) };
   return { userId: user.id, data: data as ExportedData };
 }
+
+/** The database refuses to delete a circle that Paddle is still charging for. */
+export const isStillPaying = (err: unknown) => (err as { code?: string } | null)?.code === "MH001";
 
 export async function deleteCircle(circleId: string) {
   const supabase = getSupabase();

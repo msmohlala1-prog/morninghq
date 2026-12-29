@@ -1,5 +1,6 @@
 import { Heart, Shield, Users, Clock, ChevronRight, Sun } from "lucide-react";
 import Link from "next/link";
+import { PRICE, TRIAL_DAYS } from "@/lib/plan";
 
 export default function LandingPage() {
   return (
@@ -44,6 +45,10 @@ export default function LandingPage() {
               Learn More
             </a>
           </div>
+          <p className="text-sm text-muted mt-4">
+            <strong className="text-foreground">{TRIAL_DAYS} days free</strong>, then {PRICE} a month for the whole family. No card needed to start.{" "}
+            <Link href="/pricing" className="underline">See pricing</Link>
+          </p>
         </div>
       </section>
 
@@ -102,7 +107,7 @@ export default function LandingPage() {
             Start caring better, together
           </h2>
           <p className="text-background/70 mb-8 max-w-md mx-auto">
-            Free while we&apos;re testing. No credit card needed, and family you invite always join free.
+            Free for {TRIAL_DAYS} days, then {PRICE} a month if you choose to continue. No card needed to start, and family you invite always join free.
           </p>
           <Link
             href="/signup"
@@ -119,7 +124,9 @@ export default function LandingPage() {
             <Sun className="w-5 h-5" />
             <span className="text-sm">MorningHQ</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap justify-center items-center gap-4">
+            <Link href="/pricing" className="text-sm text-muted hover:text-foreground transition-colors">Pricing</Link>
+            <Link href="/refunds" className="text-sm text-muted hover:text-foreground transition-colors">Refunds</Link>
             <Link href="/privacy" className="text-sm text-muted hover:text-foreground transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="text-sm text-muted hover:text-foreground transition-colors">Terms of Service</Link>
           </div>

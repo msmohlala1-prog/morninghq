@@ -11,7 +11,8 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">1. Introduction</h2>
             <p>
-              MorningHQ (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) operates the MorningHQ application and website.
+              MorningHQ is a product of Creative Insights Media (Pty) Ltd (&quot;we,&quot; &quot;our,&quot; or
+              &quot;us&quot;), a company registered in South Africa, which operates the MorningHQ application and website.
               This Privacy Policy explains how we collect, use, disclose, and protect your personal
               information when you use our service.
             </p>
@@ -68,6 +69,13 @@ export default function PrivacyPolicy() {
               <li>
                 <strong>Service Providers:</strong> We use Supabase for data storage and authentication,
                 Vercel for hosting, and GitHub to make and store encrypted daily backups. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
+              </li>
+              <li>
+                <strong>Payments:</strong> If you subscribe, Paddle takes the payment as the seller of record.
+                We give Paddle your email address and an ID for your care circle, never any health
+                information. You give your card and billing details to Paddle directly. We receive and keep only the
+                subscription&apos;s status, dates and Paddle&apos;s reference numbers. Paddle&apos;s own code loads only when you open its payment window from the
+                Subscription page.
               </li>
               <li>
                 <strong>Legal Requirements:</strong> We may disclose information if required by law or to
