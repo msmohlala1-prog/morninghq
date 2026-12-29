@@ -44,7 +44,8 @@ export default function AccountPage() {
       await work();
     } catch (err) {
       console.error("Account error:", err);
-      setError(failure);
+      const { isStillPaying } = await import("@/lib/queries");
+      setError(isStillPaying(err) ? "Cancel your subscription first, so that you aren't charged again. Then come back and delete." : failure);
     } finally {
       setBusy(false);
     }
@@ -124,6 +125,14 @@ export default function AccountPage() {
             <button onClick={() => handleDownload("json")} disabled={busy} className="underline cursor-pointer">Download the data file</button>
           </p>
         </section>
+
+        {account.ownCircles.length > 0 && (
+          <section className="bg-card rounded-xl border border-card-border p-4">
+            <h2 className="font-semibold text-sm mb-1">Subscription</h2>
+            <p className="text-sm text-muted mb-3">See your plan, or change or cancel it.</p>
+            <Link href="/subscribe" className="text-sm text-primary font-medium">Open subscription</Link>
+          </section>
+        )}
 
         {account.ownCircles.map((c) => (
           <section key={c.id} className="bg-card rounded-xl border border-card-border p-4">

@@ -8,13 +8,15 @@ import { AS_NEEDED, WEEKDAYS, WEEKLY, dosesFor, scheduleGap } from "@/lib/doses"
 import type { MedicationInput } from "@/lib/queries";
 import type { Medication, MedicationLog } from "@/lib/types";
 
-export function MedicationsTab({ circleId, medications, logs, day, minutesNow, timeZone, onChanged }: {
+export function MedicationsTab({ circleId, medications, logs, day, minutesNow, timeZone, canAdd, onChanged }: {
   circleId: string;
   medications: Medication[];
   logs: MedicationLog[];
   day: string;
   minutesNow: number;
   timeZone: string;
+  /** False once the trial is over and nobody has subscribed. Mistakes can still be corrected. */
+  canAdd: boolean;
   /** Reloads from the database, so the screen only shows what was really saved. */
   onChanged: () => Promise<void>;
 }) {
@@ -55,7 +57,7 @@ export function MedicationsTab({ circleId, medications, logs, day, minutesNow, t
     <div className="space-y-3">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold">Today&apos;s Schedule</h2>
-        {editing !== "new" && (
+        {canAdd && editing !== "new" && (
           <button
             onClick={() => setEditing("new")}
             className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark transition-colors cursor-pointer"
@@ -79,7 +81,7 @@ export function MedicationsTab({ circleId, medications, logs, day, minutesNow, t
         <div className="text-center py-12">
           <Pill className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
           <h3 className="font-semibold mb-1">No medications yet</h3>
-          <p className="text-sm text-muted">Add a medicine to start tracking its doses.</p>
+          {canAdd && <p className="text-sm text-muted">Add a medicine to start tracking its doses.</p>}
         </div>
       )}
 
@@ -134,7 +136,7 @@ export function MedicationsTab({ circleId, medications, logs, day, minutesNow, t
                     <button disabled={busy} onClick={() => undo(med, log)} aria-label={`Undo ${med.name} ${formatClock(time)}`} className="text-sm text-muted font-medium disabled:opacity-50 cursor-pointer">
                       Undo
                     </button>
-                  ) : (
+                  ) : canAdd && (
                     <button disabled={busy} onClick={() => take(med, time)} aria-label={`Mark ${med.name} ${formatClock(time)} taken`} className="px-3 py-1.5 rounded-lg border border-primary text-primary text-sm font-medium disabled:opacity-50 cursor-pointer">
                       Mark taken
                     </button>
@@ -156,9 +158,11 @@ export function MedicationsTab({ circleId, medications, logs, day, minutesNow, t
               {asNeeded && (
                 <li className="flex items-center gap-3 py-2.5">
                   <span className="text-sm text-muted flex-1">{other.length === 0 ? "None recorded today" : `${other.length} recorded today`}</span>
-                  <button disabled={busy} onClick={() => take(med, null)} aria-label={`Record a dose of ${med.name}`} className="px-3 py-1.5 rounded-lg border border-primary text-primary text-sm font-medium disabled:opacity-50 cursor-pointer">
-                    Record a dose
-                  </button>
+                  {canAdd && (
+                    <button disabled={busy} onClick={() => take(med, null)} aria-label={`Record a dose of ${med.name}`} className="px-3 py-1.5 rounded-lg border border-primary text-primary text-sm font-medium disabled:opacity-50 cursor-pointer">
+                      Record a dose
+                    </button>
+                  )}
                 </li>
               )}
               {!asNeeded && scheduled.length === 0 && other.length === 0 && (

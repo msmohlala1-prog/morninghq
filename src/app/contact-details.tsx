@@ -8,8 +8,8 @@ export function ContactDetails() {
   }
   return (
     <p className="mt-2">
-      MorningHQ is in a small test and our support address isn&apos;t ready yet. Until it is, contact
-      the person who invited you to the test. You can download or delete your data yourself from the
+      Our support address isn&apos;t ready yet. Until it is, contact the person who told you about
+      MorningHQ. You can download or delete your data yourself from the
       Account page in the app.
     </p>
   );
