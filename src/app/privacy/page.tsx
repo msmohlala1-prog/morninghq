@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 <strong>Service Providers:</strong> We use Supabase for data storage and authentication,
-                and Vercel for hosting. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
+                Vercel for hosting, and GitHub to make and store encrypted daily backups. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
               </li>
               <li>
                 <strong>Legal Requirements:</strong> We may disclose information if required by law or to
@@ -93,7 +93,7 @@ export default function PrivacyPolicy() {
               We retain your personal information for as long as your account is active or as needed to
               provide our services. You can delete a care circle you created, or your whole account, at any
               time from the Account page in the app. This removes the information from our database straight
-              away and can&apos;t be undone. Entries you made in another family&apos;s care circle stay with
+              away and can&apos;t be undone. Encrypted backup copies are deleted within 30 days. Entries you made in another family&apos;s care circle stay with
               that family, without your name. Our service providers may keep technical logs for a limited
               time. If you can&apos;t sign in, contact us and we will delete your data within 30 days of a
               verified request, unless we are required by law to retain it.
