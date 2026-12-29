@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import type { ExportedData } from "./care-record";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "./types";
 
 // Every function here throws when a read or save fails, so that screens can say so
@@ -445,9 +446,9 @@ export async function getAccount(): Promise<AccountSummary> {
 }
 
 /** Everything the signed-in person can see, as stored. */
-export async function exportMyData() {
+export async function exportMyData(): Promise<{ userId: string; data: ExportedData }> {
   const supabase = getSupabase();
-  await requireUser(supabase);
+  const user = await requireUser(supabase);
 
   // The database returns at most 1,000 rows at a time.
   const all = async (table: string) => {
@@ -460,9 +461,10 @@ export async function exportMyData() {
     }
   };
 
-  const tables = ["profiles", "care_circles", "circle_members", "medications", "medication_logs", "check_ins", "emergency_info", "consents", "reminder_devices"];
+  const tables = ["profiles", "care_circles", "circle_members", "medications", "medication_logs", "check_ins", "emergency_info", "consents", "reminder_devices"] as const;
   const contents = await Promise.all(tables.map(all));
-  return { exported_at: new Date().toISOString(), ...Object.fromEntries(tables.map((t, i) => [t, contents[i]])) };
+  const data = { exported_at: new Date().toISOString(), ...Object.fromEntries(tables.map((t, i) => [t, contents[i]])) };
+  return { userId: user.id, data: data as ExportedData };
 }
 
 export async function deleteCircle(circleId: string) {

@@ -29,7 +29,7 @@ export function scheduleGap(med: Pick<Medication, "frequency" | "times" | "weekd
   if (med.times.length < need) {
     return `Set to ${med.frequency.toLowerCase()}, but only ${med.times.length} of ${need} times is entered.`;
   }
-  if (med.frequency === WEEKLY && med.weekday == null) return "Set to weekly, but no day is chosen.";
+  if (med.frequency === WEEKLY && med.weekday == null) return "Set to weekly, but no day is chosen, so reminders can't be sent for it.";
   return null;
 }
 
