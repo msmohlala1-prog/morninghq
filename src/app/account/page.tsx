@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { deviceTimeZone } from "@/lib/dates";
 import { openPage } from "@/lib/open-page";
 import type { AccountSummary } from "@/lib/queries";
 
@@ -49,16 +50,20 @@ export default function AccountPage() {
     }
   };
 
-  const handleDownload = () =>
+  const handleDownload = (as: "pdf" | "json") =>
     run(async () => {
       const { exportMyData } = await import("@/lib/queries");
-      const url = URL.createObjectURL(new Blob([JSON.stringify(await exportMyData(), null, 2)], { type: "application/json" }));
+      const { userId, data } = await exportMyData();
+      const file = as === "json"
+        ? new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+        : await import("@/lib/care-record").then((r) => r.careRecordPdf(data, userId, deviceTimeZone()));
+      const url = URL.createObjectURL(file);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "morninghq-data.json";
+      a.download = as === "json" ? "morninghq-data.json" : "MorningHQ care record.pdf";
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setNotice("Your download has started. The file holds private health information, so keep it somewhere safe.");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setNotice("Your download is ready. The file holds private health information, so keep it somewhere safe.");
     }, "We couldn't prepare your download. Check your connection and try again.");
 
   const handleDeleteCircle = (id: string, name: string) =>
@@ -109,11 +114,15 @@ export default function AccountPage() {
         <section className="bg-card rounded-xl border border-card-border p-4">
           <h2 className="font-semibold text-sm mb-1">Download your data</h2>
           <p className="text-sm text-muted mb-3">
-            One file with your details and everything in your care circles: medicines, dose history, check-ins and emergency details.
+            A document you can read, print or share with a doctor. It has your details and everything in your care circles: medicines, dose history, check-ins and emergency details.
           </p>
-          <button onClick={handleDownload} disabled={busy} className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark disabled:opacity-50 cursor-pointer">
-            Download
+          <button onClick={() => handleDownload("pdf")} disabled={busy} className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark disabled:opacity-50 cursor-pointer">
+            Download PDF
           </button>
+          <p className="text-xs text-muted mt-3">
+            Moving to another app?{" "}
+            <button onClick={() => handleDownload("json")} disabled={busy} className="underline cursor-pointer">Download the data file</button>
+          </p>
         </section>
 
         {account.ownCircles.map((c) => (
