@@ -52,6 +52,9 @@ create table if not exists private.reminders_sent (
   dose_time text not null,
   primary key (device_id, medication_id, day, dose_time)
 );
+alter table private.push_keys enable row level security;
+alter table private.reminder_jobs enable row level security;
+alter table private.reminders_sent enable row level security;
 
 -- Null until the first scheduled run has created the keys.
 create or replace function public.get_push_key()
