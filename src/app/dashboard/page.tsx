@@ -181,13 +181,14 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-card border-b border-card-border sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center gap-2 shrink-0">
             <Sun className="w-6 h-6 text-primary" />
-            <span className="font-semibold">MorningHQ</span>
+            <span className="font-semibold sr-only min-[360px]:not-sr-only">MorningHQ</span>
           </Link>
-          <div className="flex items-center gap-3">
-            <div className="flex -space-x-2">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* A large family would push the buttons off a phone screen. The Family tab lists everyone. */}
+            <div className="hidden sm:flex -space-x-2">
               {circle.members.map((m) => (
                 <div
                   key={m.id}
@@ -201,11 +202,9 @@ export default function Dashboard() {
             </div>
             <Link
               href="/account"
-              className="w-8 h-8 rounded-full border border-card-border flex items-center justify-center hover:bg-muted-light transition-colors"
-              title="Account and data"
-              aria-label="Account and data"
+              className="h-8 px-3 rounded-full border border-card-border flex items-center gap-1.5 text-xs font-medium text-muted hover:bg-muted-light transition-colors whitespace-nowrap"
             >
-              <Settings className="w-4 h-4 text-muted" />
+              <Settings className="w-4 h-4" /> Settings
             </Link>
             <button
               onClick={handleSignOut}
