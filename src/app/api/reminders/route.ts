@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
   if (!job || job.needs_keys) return new Response(null, { status: 403 });
 
-  const vapidDetails = { subject: "https://morninghq.vercel.app", publicKey: job.public_key, privateKey: job.private_key };
+  const vapidDetails = { subject: "https://morninghq.app", publicKey: job.public_key, privateKey: job.private_key };
   const gone: string[] = [];
   let failed = 0;
   await Promise.all(job.reminders.map(async (r) => {
