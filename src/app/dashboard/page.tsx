@@ -8,12 +8,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CircleHeader } from "./circle-header";
 import { ConsentGate } from "./consent-gate";
 import { FamilyTab } from "./family-tab";
 import { MedicationsTab } from "./medications-tab";
 import { ReminderSettings } from "./reminder-settings";
 import { dayIn, deviceTimeZone, formatDay, minutesIn } from "@/lib/dates";
 import { dosesFor } from "@/lib/doses";
+import { openPage } from "@/lib/open-page";
 import type { ConsentKind } from "@/lib/queries";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
 
@@ -75,6 +77,23 @@ export default function Dashboard() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // Once this session ends, here or in another tab, nothing can be saved, so don't stay.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let left = false;
+    import("@/lib/supabase/client").then(({ createClient }) => {
+      if (left) return;
+      const { data } = createClient().auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) openPage("/login");
+      });
+      stop = () => data.subscription.unsubscribe();
+    });
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, []);
+
   // Keep the day, late doses and relatives' entries current while the page stays open.
   const lastLoad = useRef(0);
   useEffect(() => {
@@ -96,7 +115,7 @@ export default function Dashboard() {
   const handleSignOut = async () => {
     const { signOut } = await import("@/lib/queries");
     await signOut();
-    router.push("/login");
+    openPage("/login");
   };
 
   if (loading) {
@@ -183,10 +202,9 @@ export default function Dashboard() {
             </Link>
             <button
               onClick={handleSignOut}
-              className="w-8 h-8 rounded-full border border-card-border flex items-center justify-center hover:bg-muted-light transition-colors cursor-pointer"
-              title="Sign out"
+              className="h-8 px-3 rounded-full border border-card-border flex items-center gap-1.5 text-xs font-medium text-muted hover:bg-muted-light transition-colors cursor-pointer whitespace-nowrap"
             >
-              <LogOut className="w-4 h-4 text-muted" />
+              <LogOut className="w-4 h-4" /> Sign out
             </button>
           </div>
         </div>
@@ -200,13 +218,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-1">{circle.name}</h1>
-          <p className="text-muted text-sm">
-            {circle.recipientName}{circle.recipientAge ? `, ${circle.recipientAge}` : ""}
-            {circle.conditions.length > 0 && <> &middot; {circle.conditions.join(", ")}</>}
-          </p>
-        </div>
+        <CircleHeader circle={circle} onSaved={(change) => setCircle({ ...circle, ...change })} />
 
         <div className="grid grid-cols-3 gap-3 mb-6">
           <StatusCard

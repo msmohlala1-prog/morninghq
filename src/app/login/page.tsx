@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { openPage } from "@/lib/open-page";
 import { pathAfterSignIn } from "@/lib/pending-invite";
 
 export default function LoginPage() {
@@ -12,7 +13,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +29,7 @@ export default function LoginPage() {
       });
 
       if (signInError) throw signInError;
-      router.push(pathAfterSignIn("/dashboard"));
+      openPage(pathAfterSignIn("/dashboard"));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid email or password");
     } finally {

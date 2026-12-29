@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { openPage } from "@/lib/open-page";
 import { pathAfterSignIn } from "@/lib/pending-invite";
 
 export default function SignUpPage() {
@@ -14,7 +14,6 @@ export default function SignUpPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const router = useRouter();
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +36,7 @@ export default function SignUpPage() {
       if (signUpError) throw signUpError;
 
       if (data.session) {
-        router.push(pathAfterSignIn("/onboarding"));
+        openPage(pathAfterSignIn("/onboarding"));
         return;
       }
       setSuccess(true);

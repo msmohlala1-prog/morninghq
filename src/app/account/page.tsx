@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { openPage } from "@/lib/open-page";
 import type { AccountSummary } from "@/lib/queries";
 
 type Pending = { kind: "circle"; id: string } | { kind: "account" };
@@ -73,7 +74,7 @@ export default function AccountPage() {
     run(async () => {
       const { deleteMyAccount } = await import("@/lib/queries");
       await deleteMyAccount();
-      window.location.assign("/");
+      openPage("/");
     }, "We couldn't delete your account. Check your connection and try again.");
 
   if (!account) {
