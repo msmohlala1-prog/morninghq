@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sun, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { startGoogleSignIn } from "@/lib/google-sign-in";
 import { openPage } from "@/lib/open-page";
 import { pathAfterSignIn } from "@/lib/pending-invite";
 
@@ -49,15 +50,7 @@ export default function SignUpPage() {
 
   const handleGoogleSignIn = async () => {
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
+      await startGoogleSignIn();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
