@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { PRICE, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plan";
 import { ContactDetails } from "../contact-details";
 
 export default function TermsOfService() {
@@ -82,11 +84,38 @@ export default function TermsOfService() {
 
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">7. Subscription and Payment</h2>
-            <p>
-              MorningHQ is currently free, and there are no paid plans. If we introduce paid plans, we
-              will describe them on our website first, and you will only be charged if you choose one. Only the
-              person who creates a care circle would pay. People they invite join free.
+            <p className="mb-3">
+              MorningHQ is currently free. When paid plans start, we will tell you in the app first, and
+              you will only be charged if you choose to subscribe. These terms then apply:
             </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li>
+                Each care circle has a {TRIAL_DAYS}-day free trial, which starts when its first medicine is
+                added. No card is needed, and the trial never turns into a paid plan by itself.
+              </li>
+              <li>
+                A subscription costs {PRICE} a month per care circle, plus sales tax where it applies. Only
+                the person who created the circle pays. People they invite join free.
+              </li>
+              <li>
+                It renews and is charged every month until you cancel. You can cancel online at any time
+                from the Subscription page, and it then ends when the month you paid for is over.
+              </li>
+              <li>
+                Without a trial or subscription, everyone in the circle can still view and download its
+                information and update the emergency card, but can&apos;t add new doses, medicines or check-ins.
+              </li>
+              <li>
+                Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant
+                of Record for all our orders. Paddle provides all customer service inquiries about payments and
+                handles returns.
+              </li>
+              <li>
+                You can ask for a refund within {REFUND_DAYS} days of a payment. See
+                our <Link href="/refunds" className="underline">Refund Policy</Link>.
+              </li>
+              <li>If we change the price, we will tell you before it applies to you, so that you can cancel first.</li>
+            </ul>
           </section>
 
           <section>

@@ -12,10 +12,12 @@ import { CircleHeader } from "./circle-header";
 import { ConsentGate } from "./consent-gate";
 import { FamilyTab } from "./family-tab";
 import { MedicationsTab } from "./medications-tab";
+import { PlanNotice } from "./plan-notice";
 import { ReminderSettings } from "./reminder-settings";
 import { dayIn, deviceTimeZone, formatDay, minutesIn } from "@/lib/dates";
 import { dosesFor } from "@/lib/doses";
 import { openPage } from "@/lib/open-page";
+import type { Billing } from "@/lib/plan";
 import type { ConsentKind } from "@/lib/queries";
 import type { CareCircle, Medication, MedicationLog, CheckIn, EmergencyInfo } from "@/lib/types";
 
@@ -30,6 +32,7 @@ export default function Dashboard() {
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [emergencyInfo, setEmergencyInfo] = useState<EmergencyInfo | null>(null);
   const [missingConsents, setMissingConsents] = useState<ConsentKind[]>([]);
+  const [billing, setBilling] = useState<Billing | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   // Set each time data loads; nothing that uses it is shown before then.
@@ -38,7 +41,7 @@ export default function Dashboard() {
 
   const loadData = useCallback(async () => {
     try {
-      const { getUserCircle, getMedications, getMedicationLogs, getCheckIns, getEmergencyInfo, getMissingConsents } = await import("@/lib/queries");
+      const { getUserCircle, getMedications, getMedicationLogs, getCheckIns, getEmergencyInfo, getMissingConsents, getBilling } = await import("@/lib/queries");
       const circleData = await getUserCircle();
       if (!circleData) {
         router.push("/onboarding");
@@ -54,17 +57,20 @@ export default function Dashboard() {
       }
 
       const today = dayIn(circleData.timeZone ?? deviceTimeZone(), new Date());
-      const [meds, logs, cis, emer] = await Promise.all([
+      const [meds, logs, cis, emer, plan] = await Promise.all([
         getMedications(circleData.id),
         getMedicationLogs(circleData.id, today),
         getCheckIns(circleData.id),
         getEmergencyInfo(circleData.id),
+        // Trouble with billing must never hide care information. The database has the final say on saving.
+        getBilling(circleData.id).catch((err) => { console.error("Billing not loaded:", err); return null; }),
       ]);
       setCircle(circleData);
       setMedications(meds);
       setMedicationLogs(logs);
       setCheckIns(cis);
       setEmergencyInfo(emer);
+      setBilling(plan);
       setNow(new Date());
       setLoadFailed(false);
     } catch (err) {
@@ -162,6 +168,7 @@ export default function Dashboard() {
   const lateCount = doses.filter((d) => d.state === "late").length;
   const openCount = doses.filter((d) => !d.log).length;
   const latestCheckIn = checkIns[0];
+  const canAdd = billing?.state !== "ended";
 
   const tabs = [
     { id: "medications" as Tab, label: "Medications", icon: Pill, count: totalMeds || undefined },
@@ -217,6 +224,8 @@ export default function Dashboard() {
             <button onClick={loadData} className="font-semibold shrink-0 cursor-pointer">Try again</button>
           </div>
         )}
+
+        {billing && <PlanNotice billing={billing} circle={circle} />}
 
         <CircleHeader circle={circle} onSaved={(change) => setCircle({ ...circle, ...change })} />
 
@@ -281,6 +290,7 @@ export default function Dashboard() {
             day={today}
             minutesNow={minutesNow}
             timeZone={timeZone}
+            canAdd={canAdd}
             onChanged={loadData}
           />
         )}
@@ -290,6 +300,7 @@ export default function Dashboard() {
             circle={circle}
             timeZone={timeZone}
             checkIns={checkIns}
+            canAdd={canAdd}
             showForm={showCheckInForm}
             setShowForm={setShowCheckInForm}
             onNewCheckIn={(ci) => setCheckIns([ci, ...checkIns])}
@@ -326,8 +337,8 @@ function StatusCard({ label, value, sub, color, bgColor }: {
   );
 }
 
-function CheckInsTab({ circle, timeZone, checkIns, showForm, setShowForm, onNewCheckIn }: {
-  circle: CareCircle; timeZone: string; checkIns: CheckIn[]; showForm: boolean;
+function CheckInsTab({ circle, timeZone, checkIns, canAdd, showForm, setShowForm, onNewCheckIn }: {
+  circle: CareCircle; timeZone: string; checkIns: CheckIn[]; canAdd: boolean; showForm: boolean;
   setShowForm: (v: boolean) => void; onNewCheckIn: (ci: CheckIn) => void;
 }) {
   const [mood, setMood] = useState<string>("");
@@ -389,19 +400,21 @@ function CheckInsTab({ circle, timeZone, checkIns, showForm, setShowForm, onNewC
         <>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Recent Check-ins</h2>
-            <button
-              onClick={() => setShowForm(true)}
-              className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark transition-colors cursor-pointer"
-            >
-              + New Check-in
-            </button>
+            {canAdd && (
+              <button
+                onClick={() => setShowForm(true)}
+                className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-primary-dark transition-colors cursor-pointer"
+              >
+                + New Check-in
+              </button>
+            )}
           </div>
 
           {checkIns.length === 0 ? (
             <div className="text-center py-12">
               <Heart className="w-12 h-12 text-muted mx-auto mb-3 opacity-30" />
               <h3 className="font-semibold mb-1">No check-ins yet</h3>
-              <p className="text-sm text-muted">Tap &quot;+ New Check-in&quot; to log how {circle.recipientName} is doing today.</p>
+              {canAdd && <p className="text-sm text-muted">Tap &quot;+ New Check-in&quot; to log how {circle.recipientName} is doing today.</p>}
             </div>
           ) : (
             <div className="space-y-3">
