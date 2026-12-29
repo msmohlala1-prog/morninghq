@@ -105,7 +105,7 @@ export default function AccountPage() {
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
         <div>
-          <h1 className="text-2xl font-bold">Account and data</h1>
+          <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-sm text-muted">{account.email}</p>
         </div>
 
