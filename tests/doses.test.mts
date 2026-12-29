@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dayIn, minutesIn, formatClock, formatDay } from "../src/lib/dates.ts";
+import { reminderText } from "../src/lib/reminders.ts";
 import { dosesFor, scheduleGap, timesFor } from "../src/lib/doses.ts";
 
 const NY = "America/New_York", LA = "America/Los_Angeles";
@@ -57,4 +58,9 @@ test("clock and day labels", () => {
   assert.equal(formatClock("12:00"), "12:00 PM");
   const now = new Date("2026-12-28T14:00:00Z"); // 9 AM in New York
   assert.equal(formatDay("2026-12-28T03:00:00Z", NY, now), "Yesterday"); // 10 PM the night before
+});
+
+test("a reminder says whose dose and when, but never which medicine", () => {
+  assert.equal(reminderText({ recipient_name: "Sophia", doses: 1, first_time: "08:00" }).title, "Sophia's 8:00 AM dose isn't recorded");
+  assert.equal(reminderText({ recipient_name: "Sophia", doses: 3, first_time: "08:00" }).title, "3 of Sophia's doses aren't recorded");
 });

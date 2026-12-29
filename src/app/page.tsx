@@ -60,7 +60,7 @@ export default function LandingPage() {
             <FeatureCard
               icon={<Clock className="w-6 h-6" />}
               title="Medication Tracking"
-              description="Set schedules and confirm when pills are taken. Everyone sees the status."
+              description="Set schedules and confirm when pills are taken. Choose a phone reminder if a dose goes unrecorded. Everyone sees the status."
               color="bg-primary-light text-primary-dark"
             />
             <FeatureCard
@@ -102,7 +102,7 @@ export default function LandingPage() {
             Start caring better, together
           </h2>
           <p className="text-background/70 mb-8 max-w-md mx-auto">
-            Free for your first care circle. No credit card needed.
+            Free while we&apos;re testing. No credit card needed, and family you invite always join free.
           </p>
           <Link
             href="/signup"

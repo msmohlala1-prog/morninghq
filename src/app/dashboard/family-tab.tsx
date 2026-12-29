@@ -163,7 +163,7 @@ export function FamilyTab({ circle, timeZone, onTimeZone, onRemoved }: {
       {isAdmin && (
         <div className="bg-card rounded-xl border border-card-border p-4">
           <h3 className="font-semibold text-sm mb-1">Invite someone</h3>
-          <p className="text-sm text-muted mb-3">Each link works for one person and expires after 7 days.</p>
+          <p className="text-sm text-muted mb-3">They join free. Each link works for one person and expires after 7 days.</p>
           {link && (
             <div className="mb-3">
               <p className="bg-muted-light rounded-lg px-3 py-2 text-sm font-mono break-all mb-2">{link}</p>

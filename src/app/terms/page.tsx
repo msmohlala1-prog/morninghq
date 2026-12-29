@@ -34,7 +34,8 @@ export default function TermsOfService() {
               advice, diagnoses, or treatment recommendations. Always consult a qualified healthcare
               professional for medical decisions. Do not rely solely on MorningHQ for medication
               management — always verify medication schedules, dosages, and instructions with a
-              doctor or pharmacist. In a medical emergency, call 911 or your local emergency number
+              doctor or pharmacist. Dose reminders are optional and can be late or fail to arrive, so do not
+              rely on them. In a medical emergency, call 911 or your local emergency number
               immediately.
             </p>
           </section>
@@ -83,7 +84,8 @@ export default function TermsOfService() {
             <h2 className="text-lg font-semibold text-foreground mb-3">7. Subscription and Payment</h2>
             <p>
               MorningHQ is currently free, and there are no paid plans. If we introduce paid plans, we
-              will describe them on our website first, and you will only be charged if you choose one.
+              will describe them on our website first, and you will only be charged if you choose one. Only the
+              person who creates a care circle would pay. People they invite join free.
             </p>
           </section>
 
