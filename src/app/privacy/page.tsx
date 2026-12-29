@@ -1,3 +1,5 @@
+import { ContactDetails } from "../contact-details";
+
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-background">
@@ -137,9 +139,9 @@ export default function PrivacyPolicy() {
             <h2 className="text-lg font-semibold text-foreground mb-3">10. Contact Us</h2>
             <p>
               If you have questions about this Privacy Policy or wish to exercise your data rights,
-              please contact us at:
+              please contact us.
             </p>
-            <p className="mt-2 font-medium">support@morninghq.com</p>
+            <ContactDetails />
           </section>
         </div>
       </div>

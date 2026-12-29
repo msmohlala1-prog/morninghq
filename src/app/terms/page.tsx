@@ -1,3 +1,5 @@
+import { ContactDetails } from "../contact-details";
+
 export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-background">
@@ -137,9 +139,9 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">13. Contact Us</h2>
             <p>
-              If you have questions about these Terms of Service, please contact us at:
+              If you have questions about these Terms of Service, please contact us.
             </p>
-            <p className="mt-2 font-medium">support@morninghq.com</p>
+            <ContactDetails />
           </section>
         </div>
       </div>
