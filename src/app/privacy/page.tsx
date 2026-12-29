@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 <strong>Service Providers:</strong> We use Supabase for data storage and authentication,
-                and Vercel for hosting. These providers process data on our behalf. If you choose to sign in with Google, Google shares your name and email address with us.
+                and Vercel for hosting. These providers process data on our behalf. If you turn on dose reminders, the notification service of your browser or phone (such as Apple or Google) delivers them, encrypted. We store that device&apos;s notification address until you turn reminders off or sign out. If you choose to sign in with Google, Google shares your name and email address with us.
               </li>
               <li>
                 <strong>Legal Requirements:</strong> We may disclose information if required by law or to

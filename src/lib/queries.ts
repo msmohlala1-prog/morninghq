@@ -441,7 +441,7 @@ export async function exportMyData() {
     }
   };
 
-  const tables = ["profiles", "care_circles", "circle_members", "medications", "medication_logs", "check_ins", "emergency_info", "consents"];
+  const tables = ["profiles", "care_circles", "circle_members", "medications", "medication_logs", "check_ins", "emergency_info", "consents", "reminder_devices"];
   const contents = await Promise.all(tables.map(all));
   return { exported_at: new Date().toISOString(), ...Object.fromEntries(tables.map((t, i) => [t, contents[i]])) };
 }
@@ -464,5 +464,7 @@ export async function deleteMyAccount() {
 
 export async function signOut() {
   const supabase = getSupabase();
+  // Someone else may use this device next. If this fails, still sign out.
+  await import("./push").then((p) => p.turnOffReminders()).catch((err) => console.error("Reminders not turned off:", err));
   await supabase.auth.signOut();
 }

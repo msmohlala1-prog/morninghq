@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { ConsentGate } from "./consent-gate";
 import { FamilyTab } from "./family-tab";
 import { MedicationsTab } from "./medications-tab";
+import { ReminderSettings } from "./reminder-settings";
 import { dayIn, deviceTimeZone, formatDay, minutesIn } from "@/lib/dates";
 import { dosesFor } from "@/lib/doses";
 import type { ConsentKind } from "@/lib/queries";
@@ -257,7 +258,7 @@ export default function Dashboard() {
 
         {activeTab === "medications" && (
           <p className="text-xs text-muted mb-4">
-            MorningHQ is a shared record. It doesn&apos;t send reminders or give medical advice. Follow the label, and ask a doctor or pharmacist about any dose.
+            MorningHQ is a shared record, not medical advice. Follow the label, and ask a doctor or pharmacist about any dose. Reminders are optional and can fail to arrive, so don&apos;t rely on them.
           </p>
         )}
         {activeTab === "medications" && (
@@ -271,6 +272,7 @@ export default function Dashboard() {
             onChanged={loadData}
           />
         )}
+        {activeTab === "medications" && <ReminderSettings circleId={circle.id} recipientName={circle.recipientName} />}
         {activeTab === "checkins" && (
           <CheckInsTab
             circle={circle}

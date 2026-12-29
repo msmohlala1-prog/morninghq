@@ -335,7 +335,7 @@ export default function OnboardingPage() {
             </div>
 
             <p className="text-xs text-muted text-center mb-8">
-              This link works for one person and expires after 7 days. You can create more links and remove members from the Family tab.
+              They join free. This link works for one person and expires after 7 days. You can create more links and remove members from the Family tab.
             </p>
 
             <button
