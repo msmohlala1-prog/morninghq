@@ -37,16 +37,29 @@ export function careRecord(data: ExportedData, userId: string, deviceTimeZone: s
     margin: [0, 0, 0, 4],
     table: { widths: [120, "*"], body: rows.map(([k, v]) => [{ text: k, style: "label" }, v || "Not entered"]) },
   });
-  const table = (widths: (string | number)[], head: string[], rows: string[][]): Content => ({
-    layout: "lightHorizontalLines",
-    margin: [0, 0, 0, 4],
-    table: {
-      headerRows: 1,
-      dontBreakRows: true,
-      widths,
-      body: [head.map((text): TableCell => ({ text, style: "label" })), ...rows],
-    },
-  });
+  // The title is part of the table's heading, so it stays with the first row and repeats on later pages.
+  const table = (title: string, widths: (string | number)[], head: string[], rows: string[][], empty: string): Content[] =>
+    !rows.length ? section(title, [], empty) : [{
+      margin: [0, 10, 0, 4],
+      layout: {
+        hLineWidth: (i) => (i < 2 || i === rows.length + 2 ? 0 : i === 2 ? 1.5 : 0.5),
+        vLineWidth: () => 0,
+        hLineColor: (i) => (i === 2 ? "#111827" : "#c4c4c4"),
+        paddingLeft: (i) => (i === 0 ? 0 : 8),
+        paddingRight: (i, node) => (i === (node.table.widths?.length ?? 0) - 1 ? 0 : 8),
+      },
+      table: {
+        headerRows: 2,
+        keepWithHeaderRows: 1,
+        dontBreakRows: true,
+        widths,
+        body: [
+          [{ text: title, style: "h2", margin: [0, 6, 0, 2], colSpan: head.length }, ...head.slice(1).map(() => ({ text: "" }))],
+          head.map((text): TableCell => ({ text, style: "label" })),
+          ...rows,
+        ],
+      },
+    }];
   const section = (title: string, body: Content[], empty: string): Content[] => [
     { text: title, style: "h2" },
     ...(body.length ? body : [{ text: empty, style: "quiet" }]),
@@ -67,8 +80,8 @@ export function careRecord(data: ExportedData, userId: string, deviceTimeZone: s
         const day = m.frequency !== WEEKLY ? "" : m.weekday == null ? " (no day chosen)" : ` on ${WEEKDAYS[Number(m.weekday)]}`;
         return [str(m.name), str(m.dosage), `${str(m.frequency)}${day}${when ? `\n${when}` : ""}`, str(m.notes)];
       });
-    const medicineTable = (rows: string[][]) => (rows.length ? [table(["*", "auto", "*", "*"], ["Medicine", "Dose", "When", "Notes"], rows)] : []);
-    const stopped = medicineTable(medicineRows(false));
+    const medicineTable = (title: string, active: boolean) =>
+      table(title, ["*", "auto", "*", "*"], ["Medicine", "Dose", "When", "Notes"], medicineRows(active), "None entered.");
 
     return [
       { text: str(c.name), style: "h1", ...(index > 0 && { pageBreak: "before" as const }) },
@@ -92,18 +105,19 @@ export function careRecord(data: ExportedData, userId: string, deviceTimeZone: s
         ]),
       ] : [], "None entered."),
 
-      ...section("Current medicines", medicineTable(medicineRows(true)), "None entered."),
-      ...(stopped.length ? section("Stopped medicines", stopped, "") : []),
+      ...medicineTable("Current medicines", true),
+      ...(meds.some((m) => m.active === false) ? medicineTable("Stopped medicines", false) : []),
 
-      ...section("Check-ins", here(data.check_ins).length ? [table(
+      ...table("Check-ins",
         ["auto", "auto", "auto", "auto", "*", "auto"],
         ["Date", "Mood", "Energy", "Pain", "Notes", "By"],
         here(data.check_ins).sort(newestFirst("created_at")).map((ci) => [
           moment(ci.created_at, tz), capitalize(str(ci.mood)), capitalize(str(ci.energy)), capitalize(str(ci.pain)), str(ci.notes), nameOf(ci.created_by),
-        ])
-      )] : [], "None recorded."),
+        ]),
+        "None recorded."
+      ),
 
-      ...section("Dose history", logs.length ? [table(
+      ...table("Dose history",
         ["auto", "*", "auto", "auto", "auto"],
         ["Day", "Medicine", "Scheduled", "Result", "Recorded by"],
         logs.map((l) => {
@@ -115,14 +129,16 @@ export function careRecord(data: ExportedData, userId: string, deviceTimeZone: s
             `${capitalize(str(l.status))}${l.undone_at ? `\nUndone by ${nameOf(l.undone_by)}` : ""}`,
             `${nameOf(l.logged_by)}\n${moment(l.logged_at, tz)}`,
           ];
-        })
-      )] : [], "None recorded."),
+        }),
+        "None recorded."
+      ),
 
-      ...section("People in this circle", [table(["*", "*", "auto"], ["Name", "Email", "Role"],
+      ...table("People in this circle", ["*", "*", "auto"], ["Name", "Email", "Role"],
         here(data.circle_members).map((m) => [
           nameOf(m.user_id), str(data.profiles.find((p) => p.id === m.user_id)?.email), capitalize(str(m.role)),
-        ])
-      )], ""),
+        ]),
+        "None."
+      ),
     ];
   };
 
@@ -135,14 +151,19 @@ export function careRecord(data: ExportedData, userId: string, deviceTimeZone: s
 
   const content: Content[] = [
     ...data.care_circles.flatMap(circle),
-    { text: "Your account", style: "h1", ...(data.care_circles.length > 0 && { margin: [0, 28, 0, 4] as [number, number, number, number] }) },
-    facts([
-      ["Name", str(me?.full_name)],
-      ["Email", str(me?.email)],
-      ["Joined", me ? moment(me.created_at, deviceTimeZone) : ""],
-      ["Dose reminders", devices ? `On for ${devices} ${devices === 1 ? "device" : "devices"}` : "Off"],
-    ]),
-    ...(agreed.length ? [table(["*", "auto"], ["You agreed to", "When"], agreed)] : []),
+    {
+      unbreakable: true,
+      stack: [
+        { text: "Your account", style: "h1", ...(data.care_circles.length > 0 && { margin: [0, 28, 0, 4] as [number, number, number, number] }) },
+        facts([
+          ["Name", str(me?.full_name)],
+          ["Email", str(me?.email)],
+          ["Joined", me ? moment(me.created_at, deviceTimeZone) : ""],
+          ["Dose reminders", devices ? `On for ${devices} ${devices === 1 ? "device" : "devices"}` : "Off"],
+        ]),
+      ],
+    },
+    ...table("What you agreed to", ["*", "auto"], ["Agreement", "When"], agreed, "Nothing recorded."),
   ];
 
   // The full data file still holds these characters, so say where to find them.
