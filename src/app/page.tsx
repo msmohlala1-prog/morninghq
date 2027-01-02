@@ -31,7 +31,7 @@ export default function LandingPage() {
           </h1>
           <p className="text-xl text-muted leading-relaxed mb-10 max-w-xl">
             Coordinate medications, daily check-ins, and emergency info for your
-            aging parents — with everyone in the family on the same page.
+            aging parents, with everyone in the family on the same page.
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
