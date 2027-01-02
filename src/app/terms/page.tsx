@@ -40,7 +40,7 @@ export default function TermsOfService() {
               The Service is a coordination and organizational tool only. It does not provide medical
               advice, diagnoses, or treatment recommendations. Always consult a qualified healthcare
               professional for medical decisions. Do not rely solely on MorningHQ for medication
-              management — always verify medication schedules, dosages, and instructions with a
+              management. Always verify medication schedules, dosages, and instructions with a
               doctor or pharmacist. Dose reminders are optional and can be late or fail to arrive, so do not
               rely on them. In a medical emergency, call 911 or your local emergency number
               immediately.

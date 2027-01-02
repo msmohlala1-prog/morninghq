@@ -580,7 +580,7 @@ function EmergencyTab({ info, medications, circleId, onInfoChange }: {
       <div className="bg-card rounded-xl border border-card-border divide-y divide-card-border">
         {info.bloodType && <InfoRow icon={<Droplets className="w-4 h-4" />} label="Blood Type" value={info.bloodType} />}
         {info.allergies.length > 0 && <InfoRow icon={<AlertTriangle className="w-4 h-4" />} label="Allergies" value={info.allergies.join(", ")} highlight />}
-        {info.doctorName && <InfoRow icon={<Stethoscope className="w-4 h-4" />} label="Doctor" value={`${info.doctorName}${info.doctorPhone ? ` \u2014 ${info.doctorPhone}` : ""}`} />}
+        {info.doctorName && <InfoRow icon={<Stethoscope className="w-4 h-4" />} label="Doctor" value={`${info.doctorName}${info.doctorPhone ? `, ${info.doctorPhone}` : ""}`} />}
         {info.insuranceInfo && <InfoRow icon={<Shield className="w-4 h-4" />} label="Insurance" value={info.insuranceInfo} />}
       </div>
 
