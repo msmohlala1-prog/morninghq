@@ -97,7 +97,7 @@ export default function LandingPage() {
         <div className="grid md:grid-cols-3 gap-10">
           <Step number="1" title="Create a Care Circle" description="Name it after your parent. Add their conditions and medications." />
           <Step number="2" title="Invite your family" description="Share a link with siblings, partners, or neighbors. They join instantly." />
-          <Step number="3" title="Coordinate daily" description="Track medications, check in, and see what everyone's doing — from anywhere." />
+          <Step number="3" title="Coordinate daily" description="Track medications, check in, and see what everyone's doing, from anywhere." />
         </div>
       </section>
 

@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MorningHQ — Care coordination for your family",
-  description: "The daily headquarters for families caring for aging parents. Medication tracking, daily check-ins, and emergency info — all in one place.",
+  title: "MorningHQ: Care coordination for your family",
+  description: "The daily headquarters for families caring for aging parents. Medication tracking, daily check-ins, and emergency info, all in one place.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
